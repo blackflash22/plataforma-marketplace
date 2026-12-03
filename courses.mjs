@@ -1,0 +1,56 @@
+import {randomBytes} from 'node:crypto';
+import {createWriteStream,createReadStream,statSync,mkdirSync,unlinkSync} from 'node:fs';
+import {join} from 'node:path';
+import {pipeline} from 'node:stream/promises';
+import {Transform} from 'node:stream';
+const id=()=>randomBytes(12).toString('hex');
+const MAX=250*1024*1024;
+const types={'video/mp4':'.mp4','video/webm':'.webm'};
+const reply=(res,n,b)=>{res.writeHead(n,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(b))};
+const data=req=>new Promise((ok,fail)=>{let s='';req.on('data',c=>{s+=c;if(s.length>16000){fail(Error('Requisição muito grande'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(s||'{}'))}catch{fail(Error('JSON inválido'))}});req.on('error',fail)});
+export function setupCourses(db,root){
+ const storage=join(root,'data','videos');mkdirSync(storage,{recursive:true});
+ db.exec('CREATE TABLE IF NOT EXISTS courses (id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id),title TEXT NOT NULL,description TEXT NOT NULL DEFAULT "",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+ db.exec('CREATE TABLE IF NOT EXISTS course_modules (id TEXT PRIMARY KEY,course_id TEXT NOT NULL REFERENCES courses(id),title TEXT NOT NULL,position INTEGER NOT NULL DEFAULT 0)');
+ db.exec('CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY,module_id TEXT NOT NULL REFERENCES course_modules(id),title TEXT NOT NULL,video_file TEXT,video_mime TEXT,position INTEGER NOT NULL DEFAULT 0)');
+ db.exec('CREATE TABLE IF NOT EXISTS enrollments (course_id TEXT NOT NULL REFERENCES courses(id),user_id TEXT NOT NULL REFERENCES users(id),PRIMARY KEY(course_id,user_id))');
+ const owns=(courseId,userId)=>db.prepare('SELECT * FROM courses WHERE id=? AND owner_id=?').get(courseId,userId);
+ const lesson=(lessonId)=>db.prepare('SELECT l.*,m.course_id,c.owner_id FROM lessons l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id WHERE l.id=?').get(lessonId);
+ async function handle(req,res,path,user){
+  const method=req.method;
+  if(path==='/api/courses'&&method==='GET'){if(!user)return reply(res,401,{error:'Login necessário'});return reply(res,200,{courses:db.prepare('SELECT c.*, (SELECT COUNT(*) FROM course_modules m WHERE m.course_id=c.id) modules FROM courses c WHERE c.owner_id=? ORDER BY c.created_at DESC').all(user.id),enrolled:db.prepare('SELECT c.id,c.title,c.description FROM enrollments e JOIN courses c ON e.course_id=c.id WHERE e.user_id=?').all(user.id)})}
+  if(!user)return reply(res,401,{error:'Login necessário'});
+  if(path==='/api/courses'&&method==='POST'){const b=await data(req),title=String(b.title||'').trim().slice(0,120),description=String(b.description||'').trim().slice(0,1500);if(title.length<3)return reply(res,400,{error:'Título do curso deve ter pelo menos 3 caracteres'});const cid=id();db.prepare('INSERT INTO courses(id,owner_id,title,description) VALUES(?,?,?,?)').run(cid,user.id,title,description);return reply(res,201,{id:cid})}
+  if(path==='/api/courses/enroll-demo'&&method==='POST'){const b=await data(req),course=owns(String(b.course_id||''),user.id);if(!course)return reply(res,403,{error:'Somente o produtor pode liberar acesso de demonstração ao próprio curso'});db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(course.id,user.id);return reply(res,200,{ok:true,notice:'Matrícula de teste; não associada a compra real'})}
+  if(path==='/api/product-courses'&&method==='GET'){return reply(res,200,{links:db.prepare('SELECT pc.product_id,pc.course_id,p.title AS product_title,c.title AS course_title FROM product_courses pc JOIN products p ON p.id=pc.product_id JOIN courses c ON c.id=pc.course_id WHERE p.owner_id=? AND c.owner_id=? ORDER BY p.title').all(user.id,user.id)})}
+  if(path==='/api/product-courses'&&method==='POST'){
+   const b=await data(req),p=db.prepare('SELECT id FROM products WHERE id=? AND owner_id=?').get(String(b.product_id||''),user.id),c=owns(String(b.course_id||''),user.id);
+   if(!p||!c)return reply(res,403,{error:'Produto e curso devem pertencer à sua conta'});
+   db.prepare('INSERT OR IGNORE INTO product_courses(product_id,course_id) VALUES(?,?)').run(p.id,c.id);
+   return reply(res,200,{ok:true,notice:'Curso vinculado ao produto. Compras fictícias não liberam matrícula'});
+  }
+  if(path==='/api/courses/grant-demo'&&method==='POST'){
+   const b=await data(req),c=owns(String(b.course_id||''),user.id),mail=String(b.email||'').trim().toLowerCase();
+   if(!c)return reply(res,403,{error:'Curso não pertence à sua conta'});
+   const student=db.prepare('SELECT id FROM users WHERE email=?').get(mail);
+   if(!student)return reply(res,404,{error:'Aluno deve criar conta antes do convite de demonstração'});
+   db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(c.id,student.id);
+   db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(c.id,student.id,'producer_demo',user.id);
+   return reply(res,200,{ok:true,notice:'Acesso de demonstração concedido manualmente; não representa venda'});
+  }
+  const parts=path.split('/').filter(Boolean);
+  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='modules'&&method==='POST'){const course=owns(parts[2],user.id);if(!course)return reply(res,403,{error:'Curso não encontrado ou sem permissão'});const b=await data(req),title=String(b.title||'').trim().slice(0,120);if(title.length<2)return reply(res,400,{error:'Título de módulo inválido'});const mid=id(),pos=db.prepare('SELECT COUNT(*) total FROM course_modules WHERE course_id=?').get(course.id).total;db.prepare('INSERT INTO course_modules VALUES(?,?,?,?)').run(mid,course.id,title,pos);return reply(res,201,{id:mid})}
+  if(parts[0]==='api'&&parts[1]==='modules'&&parts[2]&&parts[3]==='lessons'&&method==='POST'){const m=db.prepare('SELECT m.*,c.owner_id FROM course_modules m JOIN courses c ON c.id=m.course_id WHERE m.id=?').get(parts[2]);if(!m||m.owner_id!==user.id)return reply(res,403,{error:'Módulo não encontrado ou sem permissão'});const b=await data(req),title=String(b.title||'').trim().slice(0,120);if(title.length<2)return reply(res,400,{error:'Título da aula inválido'});const lid=id(),pos=db.prepare('SELECT COUNT(*) total FROM lessons WHERE module_id=?').get(m.id).total;db.prepare('INSERT INTO lessons(id,module_id,title,position) VALUES(?,?,?,?)').run(lid,m.id,title,pos);return reply(res,201,{id:lid})}
+  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='structure'&&method==='GET'){const c=db.prepare('SELECT * FROM courses WHERE id=?').get(parts[2]);if(!c)return reply(res,404,{error:'Curso não encontrado'});const access=c.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=?').get(c.id,user.id);if(!access)return reply(res,403,{error:'Você não tem acesso a este curso'});const modules=db.prepare('SELECT * FROM course_modules WHERE course_id=? ORDER BY position,id').all(c.id).map(m=>({...m,lessons:db.prepare('SELECT id,title,position,video_file IS NOT NULL AS has_video FROM lessons WHERE module_id=? ORDER BY position,id').all(m.id)}));return reply(res,200,{course:c,modules,owner:c.owner_id===user.id})}
+  if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='upload'&&method==='PUT'){
+   const l=lesson(parts[2]);if(!l||l.owner_id!==user.id)return reply(res,403,{error:'Sem autorização para enviar vídeo'});const mime=(req.headers['content-type']||'').split(';')[0];if(!types[mime])return reply(res,415,{error:'Apenas MP4 e WebM'});const length=Number(req.headers['content-length']);if(!Number.isSafeInteger(length)||length<1||length>MAX)return reply(res,413,{error:'O vídeo deve ter entre 1 byte e 250 MB'});const filename=id()+types[mime],dest=join(storage,filename);let seen=0;const limit=new Transform({transform(chunk,enc,cb){seen+=chunk.length;cb(seen>MAX?Error('Arquivo excede 250 MB'):null,chunk)}});try{await pipeline(req,limit,createWriteStream(dest,{flags:'wx'}));if(seen!==length)throw Error('Tamanho divergente');const old=l.video_file;db.prepare('UPDATE lessons SET video_file=?,video_mime=? WHERE id=? AND module_id=?').run(filename,mime,l.id,l.module_id);if(old)try{unlinkSync(join(storage,old))}catch{};return reply(res,200,{ok:true,size:seen})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}
+  }
+  if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='video'&&method==='GET'){
+   const l=lesson(parts[2]);if(!l||!l.video_file)return reply(res,404,{error:'Vídeo não encontrado'});const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=?').get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});let stat;try{stat=statSync(join(storage,l.video_file))}catch{return reply(res,404,{error:'Arquivo indisponível'})}
+   const size=stat.size,range=req.headers.range;let start=0,end=size-1,status=200;if(range){const match=/^bytes=(\d*)-(\d*)$/.exec(range);if(!match||(!match[1]&&!match[2])){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}if(!match[1]){const suffix=Number(match[2]);start=Math.max(0,size-suffix)}else{start=Number(match[1]);end=match[2]?Math.min(Number(match[2]),size-1):end}if(start>end||start>=size||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}status=206}
+   res.writeHead(status,{'Content-Type':l.video_mime,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',...(status===206?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})});return createReadStream(join(storage,l.video_file),{start,end}).pipe(res);
+  }
+  return reply(res,404,{error:'Rota de curso não encontrada'});
+ }
+ return handle;
+}
