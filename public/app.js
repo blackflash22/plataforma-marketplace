@@ -1,0 +1,108 @@
+const el=document.querySelector('#app');
+const cash=n=>(Number(n||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const link=(slug,ref)=>location.origin+'/?checkout='+encodeURIComponent(slug)+(ref?'&ref='+encodeURIComponent(ref):'');
+let me=null,tab='dashboard',catalog=[],products=[],links=[],orders=[],dashboard=null,courses=[],enrolled=[],checkout=null,search='',salesFilter='all';
+const nav=[
+ ['dashboard','◫','Visão geral'],
+ ['products','▣','Produtos'],
+ ['courses','▷','Área de membros'],
+ ['students','♧','Gestão de alunos'],
+ ['analytics','◴','Desempenho educacional'],
+ ['student','◉','Meus cursos'],
+ ['catalog','◈','Marketplace'],
+ ['affiliates','◇','Afiliações'],
+ ['orders','▤','Vendas e financeiro'],
+ ['reports','▥','Relatórios detalhados'],
+ ['payments','▥','Pagamentos Sandbox'],
+ ['security','♙','Segurança da conta']
+];
+async function api(path,method='GET',payload){
+ const res=await fetch('/api'+path,{method,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:payload?JSON.stringify(payload):undefined});
+ const data=await res.json();if(!res.ok)throw Error(data.error||'Falha na operação');return data
+}
+const flash=(message,error=false)=>{const f=document.querySelector('#flash');if(f){f.className=error?'flash bad':'flash good';f.textContent=message}else alert(message)};
+async function refresh(){
+ const r=await Promise.all([api('/catalog'),api('/products'),api('/affiliate-links'),api('/orders'),api('/dashboard'),api('/courses')]);
+ [catalog,products,links,orders,dashboard]=[r[0].products,r[1].products,r[2].links,r[3].orders,r[4]];
+ courses=r[5].courses;enrolled=r[5].enrolled;
+}
+function auth(){
+ el.innerHTML='<div class="login-page"><div class="login-intro"><div class="brand">◉ <span>Plataforma</span></div><span class="eyebrow">SEU NEGÓCIO DIGITAL EM UM SÓ LUGAR</span><h1>Venda conhecimento.<br>Cuide dos seus alunos.</h1><p>Produtos, afiliados, cursos e vendas organizados em um só painel.</p><div class="login-feature">✓ Criação de produtos e cursos</div><div class="login-feature">✓ Área exclusiva para alunos</div><div class="login-feature">✓ Acompanhamento transparente dos pedidos</div></div><div class="login-side"><div class="panel login-card"><span class="eyebrow">BOAS-VINDAS</span><h2>Entrar na plataforma</h2><p>Utilize sua conta para gerenciar produtos ou acessar seus cursos.</p><form id="auth"><label>Nome (apenas para nova conta)</label><input name="name" autocomplete="name" placeholder="Nome completo"><label>E-mail</label><input name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required><label>Senha</label><input name="password" type="password" autocomplete="current-password" minlength="10" placeholder="Sua senha" required><button class="wide">Entrar ou criar conta</button><p class="tiny">Já tem conta? Deixe o nome em branco. Para se cadastrar, preencha seu nome.</p><p><a href="/reset.html">Esqueci minha senha</a></p></form><p id="flash"></p><p class="tiny">Ambiente local de desenvolvimento — sem cobrança real.</p></div></div></div>';
+ document.querySelector('#auth').onsubmit=async e=>{
+  e.preventDefault();const b=Object.fromEntries(new FormData(e.target));
+  try{if(b.name.trim())me=(await api('/register','POST',b)).user;else me=(await api('/login','POST',b)).user;await refresh();render()}
+  catch(err){flash(err.message,true)}
+ };
+}
+function empty(icon,title,desc,action=''){return '<div class="empty"><div class="empty-icon">'+icon+'</div><h3>'+title+'</h3><p>'+desc+'</p>'+action+'</div>'}
+function render(){
+ const curr=nav.find(n=>n[0]===tab)||nav[0];
+ const today=new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
+ el.innerHTML='<div class="layout"><aside class="side"><div class="brand">◉ <span>Plataforma</span></div><div class="side-group">GERENCIAMENTO</div><nav>'+
+ nav.map((n,i)=>(i===5||i===10?'<div class="side-group">'+(i===5?'EXPLORAR':'CONFIGURAÇÕES')+'</div>':'')+'<button class="nav '+(tab===n[0]?'active':'')+'" data-tab="'+n[0]+'"><span class="nav-ico">'+n[1]+'</span>'+n[2]+'</button>').join('')+
+ '</nav><div class="side-foot"><span class="user-avatar">'+esc(me.name.slice(0,1).toUpperCase())+'</span><div><strong>'+esc(me.name)+'</strong><small>'+esc(me.email)+'</small></div></div></aside><main class="main"><header class="top"><div><div class="breadcrumb">Painel / '+curr[2]+'</div><h1>'+curr[2]+'</h1><p class="top-sub">'+today+'</p></div><div class="top-actions"><span class="demo-tag">● AMBIENTE DE TESTES</span><button class="alt" id="logout">Sair</button></div></header><div class="notice"><strong>Modo de demonstração.</strong> Pedidos simulados não são pagamentos. Valores apresentados não estão disponíveis para saque. <a href="/payments.html">Ver Sandbox</a></div><section id="content">'+views[tab]()+'</section><p id="flash"></p></main></div>';
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;search='';salesFilter='all';render()});
+ document.querySelector('#logout').onclick=async()=>{await api('/logout','POST');me=null;auth()};
+ bind();
+}
+function stat(icon,label,value,helper){return '<div class="stat"><div class="stat-head"><span>'+label+'</span><span class="stat-icon">'+icon+'</span></div><b>'+value+'</b><small>'+helper+'</small></div>'}
+const views={
+ dashboard:()=>{
+  const ownSales=orders.filter(o=>o.owner_id===me.id);
+  const total=dashboard.stats.gross,avg=dashboard.stats.qty?Math.round(total/dashboard.stats.qty):0;
+  return '<div class="section-title"><div><h2>Resumo do negócio</h2><p>Seus indicadores locais, sem pagamentos reais.</p></div><button data-go="products">+ Criar produto</button></div><div class="cards">'+
+   stat('▤','Vendas simuladas',dashboard.stats.qty,'Pedidos de demonstração e testes registrados')+
+   stat('↗','Faturamento registrado',cash(total),'Não representa receita liquidada')+
+   stat('◎','Líquido estimado',cash(dashboard.stats.net),'Antes de custos reais do gateway')+
+   stat('▣','Ticket médio',cash(avg),'Média dos pedidos registrados')+
+   '</div><div class="grid"><div class="panel"><div class="panel-title"><h2>Últimas movimentações</h2><button class="subtle" data-go="orders">Ver todas →</button></div>'+
+   (ownSales.length?ownSales.slice(0,5).map(o=>'<div class="movement"><span class="movement-dot">↗</span><div class="movement-name"><strong>'+esc(o.title)+'</strong><small>'+esc(o.buyer_name)+' · '+esc(o.created_at||'')+'</small></div><strong>'+cash(o.amount_cents)+'</strong></div>').join(''):empty('▤','Nenhuma venda registrada','As movimentações aparecerão aqui quando houver pedidos de demonstração.'))+
+   '</div><div class="panel"><h2>Comece por aqui</h2><div class="step"><span>01</span><div><strong>Crie seu produto</strong><p>Cadastre preço, descrição e comissão.</p></div><button class="subtle" data-go="products">Abrir →</button></div><div class="step"><span>02</span><div><strong>Monte seu curso</strong><p>Adicione módulos, aulas e vídeos.</p></div><a href="/courses.html">Abrir →</a></div><div class="step"><span>03</span><div><strong>Explore o marketplace</strong><p>Veja outros produtos e divulgue com link.</p></div><button class="subtle" data-go="catalog">Abrir →</button></div><div class="support-card"><strong>Precisa de ajuda?</strong><p>Consulte o guia de recursos e limitações antes de publicar.</p><a href="/help.html">Abrir central de ajuda →</a></div></div></div>'+
+   '<div class="panel" style="margin-top:22px"><div class="panel-title"><h2>Seus produtos</h2><button class="subtle" data-go="products">Gerenciar produtos →</button></div>'+
+   (products.length?products.slice(0,4).map(p=>'<div class="movement"><span class="product-avatar">▣</span><div class="movement-name"><strong>'+esc(p.title)+'</strong><small>Comissão de afiliado: '+p.affiliate_pct+'%</small></div><strong>'+cash(p.price_cents)+'</strong></div>').join(''):empty('▣','Nenhum produto ainda','Cadastre seu primeiro produto digital.'))+'</div>';
+ },
+ products:()=>'<div class="section-title"><div><h2>Seus produtos digitais</h2><p>Gerencie o catálogo e os links de checkout.</p></div><span class="count-tag">'+products.length+' produto(s)</span></div><div class="grid"><div class="panel"><h2>Cadastrar produto</h2><form id="productForm"><label>Nome do produto</label><input name="title" required minlength="3" placeholder="Ex.: Curso completo de Python"><label>Descrição</label><textarea name="description" rows="3" placeholder="O que o comprador vai receber?"></textarea><div class="grid"><div><label>Preço (R$)</label><input type="number" name="price" min="1" step=".01" required placeholder="197.00"></div><div><label>Comissão afiliado (%)</label><input type="number" name="affiliate_pct" min="0" max="80" value="20" required></div></div><button class="wide">+ Cadastrar produto</button><p class="tiny">Taxa de demonstração: 8%, sem custos reais do processador.</p></form></div><div class="panel"><div class="panel-title"><h2>Produtos publicados</h2></div><input id="search" placeholder="⌕ Buscar produto por nome..." value="'+esc(search)+'"><div id="product-results"></div></div></div>',
+ analytics:()=>'<div class="panel"><h2>Desempenho educacional</h2><p>Consulte conclusão dos cursos, continuidade de estudos, atividade recente e aulas incompletas.</p><a class="btn" href="/analytics.html">Abrir indicadores educacionais →</a></div>',
+ students:()=>'<div class="panel"><h2>Gestão de alunos</h2><p>Consulte matrículas, progresso por curso e revogue acessos de demonstração.</p><a class="btn" href="/students.html">Abrir gestão de alunos →</a></div>',
+ reports:()=>'<div class="panel"><h2>Relatórios de vendas</h2><p>Filtre por período e status, veja os totais e exporte CSV.</p><a class="btn" href="/reports.html">Abrir relatórios →</a></div>',
+ courses:()=>'<div class="section-title"><div><h2>Área de membros</h2><p>Organize conteúdos e vincule cursos às suas ofertas.</p></div><a class="btn" href="/courses.html">+ Criar ou editar curso</a></div><div class="cards three">'+stat('▷','Cursos criados',courses.length,'Na sua conta de produtor')+stat('▣','Produtos',products.length,'Disponíveis para associação')+stat('◉','Acesso do aluno','Protegido','Login e matrícula obrigatórios')+'</div><div class="panel"><h2>Biblioteca de cursos</h2>'+(courses.length?courses.map(c=>'<div class="movement"><span class="product-avatar">▷</span><div class="movement-name"><strong>'+esc(c.title)+'</strong><small>'+esc(c.description||'Sem descrição')+' · '+c.modules+' módulo(s)</small></div><a href="/courses.html">Editar →</a></div>').join(''):empty('▷','Seu estúdio está vazio','Crie um curso e organize seus módulos e aulas.','<a class="btn" href="/courses.html">Abrir estúdio</a>'))+'</div>',
+ student:()=>'<div class="section-title"><div><h2>Seu ambiente de aprendizagem</h2><p>Todos os cursos com matrícula ativa em sua conta.</p></div><a class="btn" href="/student.html">Ir para minhas aulas →</a></div><div class="panel"><h2>Meus cursos ('+enrolled.length+')</h2>'+(enrolled.length?enrolled.map(c=>'<div class="movement"><span class="product-avatar">▷</span><div class="movement-name"><strong>'+esc(c.title)+'</strong><small>'+esc(c.description)+'</small></div><a href="/student.html">Assistir →</a></div>').join(''):empty('◉','Ainda sem cursos liberados','Um produtor pode conceder uma matrícula de demonstração para uma conta já criada.'))+'</div>',
+ catalog:()=>'<div class="section-title"><div><h2>Explore oportunidades</h2><p>Produtos digitais publicados por produtores na plataforma.</p></div><span class="count-tag">'+catalog.length+' oferta(s)</span></div><div class="panel"><div class="panel-title"><h2>Marketplace</h2><input id="search" placeholder="⌕ Pesquisar produtos..." value="'+esc(search)+'" style="max-width:330px"></div><div id="catalog-results"></div></div>',
+ affiliates:()=>'<div class="section-title"><div><h2>Meus links de divulgação</h2><p>Links exclusivos para compartilhar produtos de outros produtores.</p></div><button data-go="catalog">Explorar produtos →</button></div><div class="panel">'+(links.length?links.map(l=>'<div class="movement"><span class="product-avatar">◇</span><div class="movement-name"><strong>'+esc(l.title)+'</strong><small>'+esc(link(l.slug,l.code))+'</small></div><button class="alt" data-copy="'+esc(link(l.slug,l.code))+'">Copiar link</button></div>').join(''):empty('◇','Nenhuma afiliação ainda','Explore o marketplace e escolha um produto de outro produtor.'))+'</div>',
+ orders:()=>'<div class="section-title"><div><h2>Vendas e financeiro</h2><p>Movimentações de demonstração e pedidos do Sandbox.</p></div><span class="count-tag">'+orders.length+' registro(s)</span></div><div class="cards three">'+stat('↗','Bruto registrado',cash(dashboard.stats.gross),'Valores de testes, sem liquidação')+stat('◎','Líquido estimado',cash(dashboard.stats.net),'Não disponível para saque')+stat('◇','Comissões de afiliação',cash(dashboard.affiliate.earnings),'Movimentações simuladas')+'</div><div class="panel"><div class="panel-title"><h2>Histórico de pedidos</h2><div class="filters"><input id="search" placeholder="⌕ Buscar produto ou cliente..." value="'+esc(search)+'"><select id="sales-filter"><option value="all">Todos os status</option><option value="demo_approved">Simulados</option><option value="pending_provider">Aguardando provedor</option><option value="paid">Confirmados no Sandbox</option></select></div></div><div id="order-results" style="overflow:auto"></div></div><div class="notice">Os números acima são demonstrativos. Saldo disponível, saques, reembolsos e repasses reais ainda não estão implementados.</div>',
+ security:()=>'<div class="panel"><h2>Segurança da conta</h2><p>Encerre todas as sessões conectadas (inclusive esta) para proteger sua conta.</p><button id="revoke-sessions">Encerrar todas as sessões</button><p class="tiny">Depois, você precisará entrar novamente com sua senha.</p><p><a href="/reset.html">Recuperar senha</a></p></div>',
+ payments:()=>'<div class="panel"><h2>Asaas em ambiente de testes</h2><p>Configure carteiras Sandbox e gere cobranças de teste. A integração comercial continua desativada.</p><a class="btn" href="/payments.html">Abrir configurações Sandbox →</a></div>',
+};
+function renderFiltered(){
+ const q=search.toLocaleLowerCase('pt-BR');
+ const pr=document.querySelector('#product-results');
+ if(pr){const items=products.filter(p=>(p.title+' '+p.description).toLocaleLowerCase('pt-BR').includes(q));pr.innerHTML=items.length?items.map(p=>'<div class="product-row"><div class="product-icon">▣</div><div class="movement-name"><strong>'+esc(p.title)+'</strong><small>'+esc(p.description||'Produto digital')+'</small><small>Afiliado: '+p.affiliate_pct+'%</small></div><div class="product-actions"><b>'+cash(p.price_cents)+'</b><a target="_blank" rel="noopener" href="'+esc(link(p.slug))+'">Checkout ↗</a><button class="subtle" data-copy="'+esc(link(p.slug))+'">Copiar link</button></div></div>').join(''):empty('⌕','Nenhum produto encontrado',search?'Tente outro termo de busca.':'Cadastre seu primeiro produto.');}
+ const cr=document.querySelector('#catalog-results');
+ if(cr){const items=catalog.filter(p=>(p.title+' '+p.producer+' '+p.description).toLocaleLowerCase('pt-BR').includes(q));cr.innerHTML=items.length?'<div class="market-grid">'+items.map(p=>'<article class="market-card"><div class="market-art">▣ <span>PRODUTO DIGITAL</span></div><div class="market-content"><small>Por '+esc(p.producer)+'</small><h3>'+esc(p.title)+'</h3><p>'+esc(p.description)+'</p><b>'+cash(p.price_cents)+'</b><span class="commission">Comissão '+p.affiliate_pct+'%</span><div class="flex"><a href="'+esc(link(p.slug))+'" target="_blank" rel="noopener">Ver checkout ↗</a><button data-affiliate="'+esc(p.id)+'">Promover</button></div></div></article>').join('')+'</div>':empty('⌕','Sem resultados','Tente outro nome ou aguarde novos produtos.');}
+ const ord=document.querySelector('#order-results');
+ if(ord){const items=orders.filter(o=>(salesFilter==='all'||o.status===salesFilter)&&(o.title+' '+o.buyer_name+' '+o.buyer_email).toLocaleLowerCase('pt-BR').includes(q));ord.innerHTML=items.length?'<table><thead><tr><th>Produto</th><th>Cliente</th><th>Bruto</th><th>Taxa demo</th><th>Comissão</th><th>Líquido estimado</th><th>Status</th></tr></thead><tbody>'+items.map(o=>'<tr><td><strong>'+esc(o.title)+'</strong></td><td>'+esc(o.buyer_name)+'</td><td>'+cash(o.amount_cents)+'</td><td>'+cash(o.platform_fee_cents)+'</td><td>'+cash(o.affiliate_fee_cents)+'</td><td>'+cash(o.producer_net_cents)+'</td><td><span class="status '+(o.status==='paid'?'paid':'')+'">'+(o.status==='paid'?'Sandbox confirmado':o.status==='pending_provider'?'Sandbox pendente':'Simulação')+'</span></td></tr>').join('')+'</tbody></table>':empty('⌕','Nenhum pedido encontrado','Altere os filtros ou aguarde pedidos de demonstração.');}
+ document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.copy).then(()=>flash('Link copiado.')).catch(()=>flash('Não foi possível copiar; copie o link manualmente.',true)));
+ document.querySelectorAll('[data-affiliate]').forEach(b=>b.onclick=async()=>{try{await api('/affiliate-links','POST',{product_id:b.dataset.affiliate});await refresh();tab='affiliates';render();flash('Link de afiliado criado!')}catch(e){flash(e.message,true)}});
+}
+function bind(){
+ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;search='';render()});
+ const s=document.querySelector('#search');if(s)s.oninput=()=>{search=s.value;renderFiltered()};
+ const sf=document.querySelector('#sales-filter');if(sf){sf.value=salesFilter;sf.onchange=()=>{salesFilter=sf.value;renderFiltered()}};
+ const revoke=document.querySelector('#revoke-sessions');if(revoke)revoke.onclick=async()=>{if(!confirm('Encerrar todas as sessões conectadas?'))return;try{await api('/auth/revoke-sessions','POST');me=null;auth()}catch(e){flash(e.message,true)}};
+ const f=document.querySelector('#productForm');if(f)f.onsubmit=async e=>{e.preventDefault();try{await api('/products','POST',Object.fromEntries(new FormData(f)));await refresh();render();flash('Produto cadastrado com sucesso.')}catch(x){flash(x.message,true)}};
+ renderFiltered();
+}
+async function showCheckout(){
+ const params=new URLSearchParams(location.search),slug=params.get('checkout'),ref=params.get('ref')||'';
+ try{checkout=(await api('/checkout/'+encodeURIComponent(slug)+(ref?'?ref='+encodeURIComponent(ref):''))).product}
+ catch(e){el.innerHTML='<div class="auth"><h2>Produto não encontrado</h2><p>'+esc(e.message)+'</p><a href="/">Voltar ao painel</a></div>';return}
+ el.innerHTML='<div class="checkout-wrap"><div class="panel checkout-card"><div class="brand">◉ <span>Plataforma</span></div><span class="eyebrow">CHECKOUT DE DEMONSTRAÇÃO</span><h1>'+esc(checkout.title)+'</h1><p>'+esc(checkout.description)+'</p><p>Produtor: '+esc(checkout.producer)+'</p><div class="checkout-price">'+cash(checkout.price_cents)+'</div><div class="notice">Este checkout é uma demonstração. Nenhum pagamento é realizado, e não há liberação de curso por compra simulada.</div><form id="buy"><label>Nome do comprador</label><input name="buyer_name" required minlength="2"><label>E-mail</label><input name="buyer_email" type="email" required><button class="wide">Registrar pedido de teste</button></form><p id="flash"></p><a href="/">Voltar</a></div></div>';
+ document.querySelector('#buy').onsubmit=async e=>{e.preventDefault();try{const b=Object.fromEntries(new FormData(e.target));const r=await api('/orders/demo','POST',{...b,product_id:checkout.id,ref});document.querySelector('#buy').remove();flash('Pedido fictício registrado: '+r.id+'. Nenhum pagamento realizado.')}catch(err){flash(err.message,true)}};
+}
+async function load(){
+ if(location.search.includes('checkout=')){await showCheckout();return}
+ try{me=(await api('/me')).user;await refresh();render()}
+ catch{me=null;auth()}
+}
+load();
