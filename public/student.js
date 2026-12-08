@@ -48,7 +48,9 @@ function drawOutline(){
 function drawLesson(){
  if(!lessons.length){$('#media').innerHTML='<div class="student-video-empty">Este curso ainda não possui aulas.</div>';$('#lesson-title').textContent='Sem aulas';$('#prev-lesson').disabled=true;$('#next-lesson').disabled=true;$('#mark-complete').disabled=true;progress();drawOutline();return}
  const l=lessons[selected];$('#lesson-title').textContent=l.title;
- $('#media').innerHTML=l.has_video?'<video id="lesson-video" class="student-video" controls preload="metadata" playsinline src="/api/lessons/'+esc(l.id)+'/video"></video>':'<div class="student-video-empty"><span>▷</span><p>O produtor ainda não enviou um vídeo para esta aula.</p></div>';
+ const yt=(/(?:youtu\.be\/|v=)([\w-]{11})/.exec(l.youtube_url||'')||[])[1];
+ $('#media').innerHTML=(l.youtube_url&&!l.has_video&&yt)?'<iframe class="student-video" style="width:100%;aspect-ratio:16/9;border:0" src="https://www.youtube-nocookie.com/embed/'+esc(yt)+'" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>':l.has_video?'<video id="lesson-video" class="student-video" controls preload="metadata" playsinline src="/api/lessons/'+esc(l.id)+'/video"></video>':'<div class="student-video-empty"><span>▷</span><p>O produtor ainda não enviou um vídeo para esta aula.</p></div>';
+ document.querySelectorAll('.lesson-extra').forEach(e=>e.remove());if(l.content_text||l.attachment_name)$('#media').insertAdjacentHTML('afterend','<div class="lesson-extra" style="margin:10px 0">'+(l.content_text?'<p>'+esc(l.content_text)+'</p>':'')+(l.attachment_name?'<p>📎 Material: '+esc(l.attachment_name)+'</p>':'')+'</div>');
  $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;
  $('#mark-complete').textContent=done(l.id)?'↶ Marcar como não concluída':'✓ Marcar como concluída';
  const video=$('#lesson-video');
