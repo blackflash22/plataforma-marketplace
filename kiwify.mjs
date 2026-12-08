@@ -53,3 +53,12 @@ export function importKiwify(db,{uid,hash,storage}){
   if(p.slug===slug0)db.prepare('INSERT OR IGNORE INTO product_coupons(id,product_id,code,percent_off,active) VALUES(?,?,?,?,0)').run(uid(),pid,'TROPAVKT',15);
   if(p.course)db.prepare('INSERT OR IGNORE INTO product_courses(product_id,course_id) VALUES(?,?)').run(pid,cursos[p.course])}
 }
+// Define e-mail e senha da produtora importada a partir de variáveis de ambiente (uso único; remova as variáveis depois).
+export function configurarProdutora(db,{hash}){
+ const mail=String(process.env.PRODUTORA_EMAIL||'').trim().toLowerCase(),pass=process.env.PRODUTORA_SENHA;
+ if(!mail||!pass||pass.length<10||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))return;
+ const u=db.prepare('SELECT id FROM users WHERE email IN (?,?) ORDER BY email=? DESC').get('andreia.macena@secandoedefinindo.exemplo.com.br',mail,mail);
+ if(!u)return;
+ db.prepare('UPDATE users SET email=?,password_hash=? WHERE id=?').run(mail,hash(pass),u.id);
+ db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
+}
