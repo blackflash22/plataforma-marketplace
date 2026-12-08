@@ -9,7 +9,7 @@ const types={'video/mp4':'.mp4','video/webm':'.webm'};
 const reply=(res,n,b)=>{res.writeHead(n,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(b))};
 const data=req=>new Promise((ok,fail)=>{let s='';req.on('data',c=>{s+=c;if(s.length>16000){fail(Error('Requisição muito grande'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(s||'{}'))}catch{fail(Error('JSON inválido'))}});req.on('error',fail)});
 export function setupCourses(db,root){
- const storage=(process.env.VERCEL?'/tmp/plataforma-data/videos':join(root,'data','videos'));mkdirSync(storage,{recursive:true});
+ const storage=(process.env.DATA_DIR?join(process.env.DATA_DIR,'videos'):process.env.VERCEL?'/tmp/plataforma-data/videos':join(root,'data','videos'));mkdirSync(storage,{recursive:true});
  db.exec('CREATE TABLE IF NOT EXISTS courses (id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id),title TEXT NOT NULL,description TEXT NOT NULL DEFAULT "",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  db.exec('CREATE TABLE IF NOT EXISTS course_modules (id TEXT PRIMARY KEY,course_id TEXT NOT NULL REFERENCES courses(id),title TEXT NOT NULL,position INTEGER NOT NULL DEFAULT 0)');
  db.exec('CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY,module_id TEXT NOT NULL REFERENCES course_modules(id),title TEXT NOT NULL,video_file TEXT,video_mime TEXT,position INTEGER NOT NULL DEFAULT 0)');

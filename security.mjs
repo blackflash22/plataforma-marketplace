@@ -7,7 +7,7 @@ export function createSecurity(db,{now=()=>Date.now(),resetLogger=console.info,p
  db.exec('CREATE TABLE IF NOT EXISTS password_reset_tokens(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL)');
  const bucket=new Map();
  function limit(req,key,max,windowMs){
-  const ip=String(req.socket?.remoteAddress||'unknown'),id=ip+':'+key,t=now();
+  const ip=String((process.env.TRUST_PROXY&&String(req.headers['x-forwarded-for']||'').split(',')[0].trim())||req.socket?.remoteAddress||'unknown'),id=ip+':'+key,t=now();
   for(const [k,v] of bucket){if(v.until<t)bucket.delete(k)}
   const entry=bucket.get(id);
   if(!entry||entry.until<t){bucket.set(id,{count:1,until:t+windowMs});return false}
@@ -20,7 +20,7 @@ export function createSecurity(db,{now=()=>Date.now(),resetLogger=console.info,p
   if(!origin)return true; // Server-to-server calls; browsers send Origin on unsafe cross-origin requests.
   try{
    const target=new URL(origin);
-   const allowedHost=req.headers.host;
+   const allowedHost=(process.env.TRUST_PROXY&&req.headers['x-forwarded-host'])||req.headers.host;
    return !!allowedHost&&target.host===allowedHost&&['http:','https:'].includes(target.protocol);
   }catch{return false}
  }
