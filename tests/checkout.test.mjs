@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {setupCheckout} from '../checkout.mjs';
+function base(){
+ const db=new DatabaseSync(':memory:');
+ db.exec('CREATE TABLE products(id TEXT PRIMARY KEY,price_cents INTEGER)');
+ db.exec('CREATE TABLE product_offers(id TEXT PRIMARY KEY,product_id TEXT,name TEXT,price_cents INTEGER,billing TEXT)');
+ db.exec('CREATE TABLE product_coupons(id TEXT PRIMARY KEY,product_id TEXT,code TEXT,percent_off INTEGER,active INTEGER)');
+ db.exec('CREATE TABLE orders(id TEXT PRIMARY KEY)');
+ db.prepare('INSERT INTO products VALUES(?,?)').run('p1',4990);db.prepare('INSERT INTO products VALUES(?,?)').run('b1',1000);
+ db.prepare('INSERT INTO product_offers VALUES(?,?,?,?,?)').run('o1','p1','Anual',30000,'anual');
+ db.prepare('INSERT INTO product_coupons VALUES(?,?,?,?,?)').run('c1','p1','OFF15',15,1);db.prepare('INSERT INTO product_coupons VALUES(?,?,?,?,?)').run('c2','p1','OFF',50,0);
+ const c=setupCheckout(db);db.prepare('INSERT INTO product_bumps VALUES(?,?)').run('p1','b1');return {db,c};
+}
+test('preço da oferta, cupom ativo e order bump',()=>{
+ const {c}=base(),p={id:'p1',price_cents:4990};
+ assert.equal(c.precificar(p,{}).amount,4990);
+ assert.equal(c.precificar(p,{offer_id:'o1'}).amount,30000);
+ const r=c.precificar(p,{offer_id:'o1',coupon:'off15',bump_ids:['b1']});
+ assert.equal(r.discount,4500);assert.equal(r.amount,26500);assert.equal(r.billing,'anual');
+});
+test('rejeita cupom inativo, oferta de outro produto e bump não configurado',()=>{
+ const {c}=base(),p={id:'p1',price_cents:4990};
+ assert.ok(c.precificar(p,{coupon:'OFF'}).error);
+ assert.ok(c.precificar(p,{offer_id:'zzz'}).error);
+ assert.ok(c.precificar(p,{bump_ids:['p1']}).error);
+});
+test('assinatura só para planos recorrentes',()=>{
+ const {db,c}=base(),p={id:'p1',price_cents:4990};
+ db.prepare('INSERT INTO orders(id) VALUES(?)').run('ord1');
+ assert.equal(c.registrarAssinatura('ord1',p,'a@b.com',{billing:'unico',amount:100,bump:0}),null);
+ assert.ok(c.registrarAssinatura('ord1',p,'a@b.com',{billing:'mensal',amount:5990,bump:0}));
+ assert.equal(db.prepare('SELECT status FROM subscriptions').get().status,'demo_ativa');
+});
