@@ -5,6 +5,7 @@ const addCol=(db,t,c,def)=>{if(!db.prepare('PRAGMA table_info('+t+')').all().som
 export function setupCheckout(db){
  addCol(db,'orders','offer_name','TEXT');addCol(db,'orders','billing','TEXT');addCol(db,'orders','coupon_code','TEXT');addCol(db,'orders','discount_cents','INTEGER NOT NULL DEFAULT 0');addCol(db,'orders','bump_cents','INTEGER NOT NULL DEFAULT 0');
  db.exec('CREATE TABLE IF NOT EXISTS product_bumps(product_id TEXT NOT NULL REFERENCES products(id),bump_product_id TEXT NOT NULL REFERENCES products(id),PRIMARY KEY(product_id,bump_product_id))');
+ db.exec('CREATE TABLE IF NOT EXISTS email_logs(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),order_id TEXT REFERENCES orders(id),recipient TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,language TEXT NOT NULL DEFAULT "pt-BR",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  db.exec('CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY,order_id TEXT NOT NULL REFERENCES orders(id),product_id TEXT NOT NULL REFERENCES products(id),buyer_email TEXT NOT NULL,billing TEXT NOT NULL,amount_cents INTEGER NOT NULL,status TEXT NOT NULL,next_charge_at TEXT,canceled_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  function precificar(p,b){
   let base=p.price_cents,offer=null;
@@ -29,5 +30,14 @@ export function setupCheckout(db){
   const dias=calc.billing==='mensal'?30:365,id=uid();
   db.prepare('INSERT INTO subscriptions(id,order_id,product_id,buyer_email,billing,amount_cents,status,next_charge_at) VALUES(?,?,?,?,?,?,?,?)').run(id,orderId,p.id,mail,calc.billing,calc.amount-calc.bump,'demo_ativa',new Date(Date.now()+dias*864e5).toISOString());return id;
  }
- return {precificar,registrarAssinatura};
+ const ASSUNTOS={'pt-BR':{confirmacao:'Compra confirmada: ',venda:'Nova venda: ',afiliado:'Comissão a caminho: '},'en-US':{confirmacao:'Purchase confirmed: ',venda:'New sale: ',afiliado:'Commission on the way: '},'es-ES':{confirmacao:'Compra confirmada: ',venda:'Nueva venta: ',afiliado:'Comisión en camino: '}};
+ function registrarEmails({orderId,p,calc,buyerName,buyerEmail,producerEmail,affiliateEmail}){
+  const lang=ASSUNTOS[p.email_language]?p.email_language:'pt-BR',a=ASSUNTOS[lang],valor=(calc.amount/100).toFixed(2).replace('.',',');
+  const corpo=txt=>txt+'\n\n[SIMULAÇÃO] Nenhum e-mail real foi enviado e nenhum pagamento foi processado.';
+  const ins=db.prepare('INSERT INTO email_logs(id,product_id,order_id,recipient,kind,subject,body,language) VALUES(?,?,?,?,?,?,?,?)');
+  ins.run(uid(),p.id,orderId,buyerEmail,'confirmacao_compra',a.confirmacao+p.title,corpo('Olá, '+buyerName+'! Seu pedido de "'+p.title+'" foi registrado no valor de R$ '+valor+'.'),lang);
+  if(producerEmail)ins.run(uid(),p.id,orderId,producerEmail,'aviso_venda',a.venda+p.title,corpo('Venda de "'+p.title+'" para '+buyerEmail+' no valor de R$ '+valor+(calc.code?' com cupom '+calc.code:'')+'.'),lang);
+  if(affiliateEmail)ins.run(uid(),p.id,orderId,affiliateEmail,'aviso_afiliado',a.afiliado+p.title,corpo('Uma venda de "'+p.title+'" saiu pelo seu link de afiliado.'),lang);
+ }
+ return {precificar,registrarAssinatura,registrarEmails};
 }

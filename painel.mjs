@@ -1,7 +1,12 @@
-// Telas do produtor: cupons, ofertas, order bumps, assinaturas e relatórios.
+// Telas do produtor: cupons, ofertas, order bumps, assinaturas, relatórios, textos do checkout e e-mails simulados.
 import {randomBytes} from 'node:crypto';
 const uid=()=>randomBytes(12).toString('hex');
+const addCol=(db,t,c,def)=>{if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
+const imgOk=v=>/^\/[A-Za-z0-9\-._\/%]{1,300}$/.test(v);
 export function setupPainel(db,{json,body}){
+ addCol(db,'product_offers','image_url','TEXT');
+ addCol(db,'products','checkout_title','TEXT');addCol(db,'products','checkout_message','TEXT');addCol(db,'products','checkout_button','TEXT');addCol(db,'products','thank_you','TEXT');
+ addCol(db,'products','email_language','TEXT NOT NULL DEFAULT "pt-BR"');addCol(db,'products','email_category','TEXT NOT NULL DEFAULT "padrao"');
  const dono=(pid,u)=>db.prepare('SELECT * FROM products WHERE id=? AND owner_id=?').get(String(pid||''),u.id);
  return async function painel(req,res,path,me){
   if(!me)return json(res,401,{error:'Login necessário'});
@@ -14,9 +19,10 @@ export function setupPainel(db,{json,body}){
    if(m==='DELETE'){db.prepare('DELETE FROM product_coupons WHERE id=?').run(c.id);return json(res,200,{ok:true})}
   }
   if(rec==='ofertas'){
-   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{ofertas:db.prepare('SELECT id,name,price_cents,billing FROM product_offers WHERE product_id=? ORDER BY position').all(p.id)})}
-   if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const name=String(b.name||'').trim().slice(0,60),price=Math.round(Number(b.price)*100);if(name.length<2||!Number.isSafeInteger(price)||price<100||price>1e8||!['unico','mensal','anual'].includes(b.billing))return json(res,400,{error:'Nome, preço (mínimo R$ 1) e cobrança (unico, mensal ou anual)'});const n=db.prepare('SELECT COUNT(*) n FROM product_offers WHERE product_id=?').get(p.id).n;if(n>=20)return json(res,400,{error:'Limite de 20 ofertas'});db.prepare('INSERT INTO product_offers(id,product_id,name,price_cents,billing,position) VALUES(?,?,?,?,?,?)').run(uid(),p.id,name,price,b.billing,n);return json(res,201,{ok:true})}
+   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{ofertas:db.prepare('SELECT id,name,price_cents,billing,image_url,commission_pct FROM product_offers WHERE product_id=? ORDER BY position').all(p.id)})}
+   if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const name=String(b.name||'').trim().slice(0,60),price=Math.round(Number(b.price)*100),img=String(b.image_url||'').trim();if(name.length<2||!Number.isSafeInteger(price)||price<100||price>1e8||!['unico','mensal','anual'].includes(b.billing))return json(res,400,{error:'Nome, preço (mínimo R$ 1) e cobrança (unico, mensal ou anual)'});if(img&&!imgOk(img))return json(res,400,{error:'Imagem deve ser um caminho local (ex.: /media/img/arquivo.jpg), enviado na página Imagens'});const n=db.prepare('SELECT COUNT(*) n FROM product_offers WHERE product_id=?').get(p.id).n;if(n>=20)return json(res,400,{error:'Limite de 20 ofertas'});db.prepare('INSERT INTO product_offers(id,product_id,name,price_cents,billing,position,image_url) VALUES(?,?,?,?,?,?,?)').run(uid(),p.id,name,price,b.billing,n,img||null);return json(res,201,{ok:true})}
    const o=id&&db.prepare('SELECT o.* FROM product_offers o JOIN products p ON p.id=o.product_id WHERE o.id=? AND p.owner_id=?').get(id,me.id);if(!o)return json(res,404,{error:'Oferta não encontrada'});
+   if(m==='POST'&&parts[4]==='imagem'){const b=await body(req),img=String(b.image_url||'').trim();if(img&&!imgOk(img))return json(res,400,{error:'Imagem deve ser um caminho local (ex.: /media/img/arquivo.jpg)'});db.prepare('UPDATE product_offers SET image_url=? WHERE id=?').run(img||null,o.id);return json(res,200,{ok:true})}
    if(m==='DELETE'){db.prepare('DELETE FROM product_offers WHERE id=?').run(o.id);return json(res,200,{ok:true})}
   }
   if(rec==='bumps'){
@@ -24,6 +30,11 @@ export function setupPainel(db,{json,body}){
    if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me),bp=dono(b.bump_product_id,me);if(!p||!bp||p.id===bp.id)return json(res,400,{error:'Escolha dois produtos seus e diferentes'});if(db.prepare('SELECT COUNT(*) n FROM product_bumps WHERE product_id=?').get(p.id).n>=5)return json(res,400,{error:'Limite de 5 order bumps'});db.prepare('INSERT OR IGNORE INTO product_bumps(product_id,bump_product_id) VALUES(?,?)').run(p.id,bp.id);return json(res,201,{ok:true})}
    if(m==='DELETE'&&id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});db.prepare('DELETE FROM product_bumps WHERE product_id=? AND bump_product_id=?').run(p.id,id);return json(res,200,{ok:true})}
   }
+  if(rec==='config'){
+   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{config:{checkout_title:p.checkout_title,checkout_message:p.checkout_message,checkout_button:p.checkout_button,thank_you:p.thank_you,email_language:p.email_language,email_category:p.email_category}})}
+   if(m==='POST'){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const t=(v,max)=>String(v||'').trim().slice(0,max)||null;const lang=['pt-BR','en-US','es-ES'].includes(b.email_language)?b.email_language:'pt-BR';const cat=String(b.email_category||'padrao').trim().toLowerCase().slice(0,40)||'padrao';db.prepare('UPDATE products SET checkout_title=?,checkout_message=?,checkout_button=?,thank_you=?,email_language=?,email_category=? WHERE id=?').run(t(b.checkout_title,120),t(b.checkout_message,600),t(b.checkout_button,60),t(b.thank_you,600),lang,cat,p.id);return json(res,200,{ok:true})}
+  }
+  if(rec==='emails'&&m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{emails:db.prepare('SELECT id,recipient,kind,subject,body,language,created_at FROM email_logs WHERE product_id=? ORDER BY created_at DESC LIMIT 100').all(p.id)})}
   if(rec==='assinaturas'){
    if(m==='GET')return json(res,200,{assinaturas:db.prepare('SELECT s.id,p.title,s.buyer_email,s.billing,s.amount_cents,s.status,s.next_charge_at,s.created_at FROM subscriptions s JOIN products p ON p.id=s.product_id WHERE p.owner_id=? ORDER BY s.created_at DESC LIMIT 200').all(me.id)});
    const s=id&&db.prepare('SELECT s.* FROM subscriptions s JOIN products p ON p.id=s.product_id WHERE s.id=? AND p.owner_id=?').get(id,me.id);if(!s)return json(res,404,{error:'Assinatura não encontrada'});
