@@ -21,7 +21,7 @@ export function createSecurity(db,{now=()=>Date.now(),resetLogger=console.info,p
   try{
    const target=new URL(origin);
    const allowedHost=(process.env.TRUST_PROXY&&req.headers['x-forwarded-host'])||req.headers.host;
-   return !!allowedHost&&target.host===allowedHost&&['http:','https:'].includes(target.protocol);
+   const extra=String(process.env.ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean);return !!allowedHost&&(target.host===allowedHost||extra.includes(target.host)||target.host===req.headers.host)&&['http:','https:'].includes(target.protocol);
   }catch{return false}
  }
  function secureHeaders(res){
