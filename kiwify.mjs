@@ -16,6 +16,10 @@ export function migrateKiwify(db){
  db.exec('CREATE TABLE IF NOT EXISTS product_coupons(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),code TEXT NOT NULL,percent_off INTEGER NOT NULL,active INTEGER NOT NULL DEFAULT 1,UNIQUE(product_id,code))');
  db.exec('CREATE TABLE IF NOT EXISTS product_offers(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),name TEXT NOT NULL,price_cents INTEGER NOT NULL,billing TEXT NOT NULL DEFAULT "unico",position INTEGER NOT NULL DEFAULT 0)');
 }
+export function garantirCupons(db,uid){
+ const p=db.prepare('SELECT id FROM products WHERE slug=?').get('secando-e-definindo-em-casa');
+ if(p&&!db.prepare('SELECT 1 FROM product_coupons WHERE product_id=? AND code=?').get(p.id,'TROPAVKT'))db.prepare('INSERT INTO product_coupons(id,product_id,code,percent_off,active) VALUES(?,?,?,?,0)').run(uid(),p.id,'TROPAVKT',15);
+}
 const PRODUTOS=[
  {slug:'secando-e-definindo-em-casa',title:'SECANDO E DEFININDO EM CASA',price:4990,kind:'unico',img:'/kiwify-secando-capa.jpg',
   desc:'Programa de emagrecimento SECANDO E DEFININDO EM CASA. Elimine gordura treinando em casa de maneira dinamica e divertida com movimentos ritmados',

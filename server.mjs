@@ -1,6 +1,6 @@
 import http from 'node:http';
 import {setupCourses} from './courses.mjs';
-import {migrateKiwify,importKiwify} from './kiwify.mjs';
+import {migrateKiwify,importKiwify,garantirCupons} from './kiwify.mjs';
 import {setupEntitlements} from './entitlements.mjs';
 import {createAsaasGateway} from './asaas.mjs';
 import {setupFeedback} from './feedback.mjs';
@@ -42,6 +42,7 @@ const check=(p,h)=>{try{let [s,v]=h.split(':');return timingSafeEqual(scryptSync
 if(process.env.VERCEL||process.env.SEED_DEMO)seedDemo(db,{uid,hash});
 migrateKiwify(db);
 if(process.env.SEED_KIWIFY)importKiwify(db,{uid,hash,storage:join(dataDir,'videos')});
+garantirCupons(db,uid);
 const email=s=>String(s||'').trim().toLowerCase();
 const validEmail=s=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
