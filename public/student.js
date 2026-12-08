@@ -79,4 +79,4 @@ $('#next-lesson').onclick=()=>{if(selected<lessons.length-1){leavingCurrentLesso
 $('#mark-complete').onclick=markComplete;
 window.addEventListener('pagehide',()=>{leavingCurrentLesson()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){const video=$('#lesson-video');if(video&&!video.paused)leavingCurrentLesson()}});
-start();
+start().then(()=>{const c=new URLSearchParams(location.search).get('course');if(c&&enrolled.some(x=>x.id===c))openCourse(c)});
