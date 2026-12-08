@@ -11,6 +11,9 @@ export function migrateKiwify(db){
  addCol(db,'lessons','content_text','TEXT');
  addCol(db,'lessons','attachment_name','TEXT');
  addCol(db,'courses','cover_url','TEXT');
+ addCol(db,'products','hidden','INTEGER NOT NULL DEFAULT 0');
+ db.exec("UPDATE products SET hidden=1 WHERE hidden=0 AND owner_id IN (SELECT id FROM users WHERE email LIKE '%.demo@exemplo.com.br')");
+ db.exec('CREATE TABLE IF NOT EXISTS product_coupons(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),code TEXT NOT NULL,percent_off INTEGER NOT NULL,active INTEGER NOT NULL DEFAULT 1,UNIQUE(product_id,code))');
  db.exec('CREATE TABLE IF NOT EXISTS product_offers(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),name TEXT NOT NULL,price_cents INTEGER NOT NULL,billing TEXT NOT NULL DEFAULT "unico",position INTEGER NOT NULL DEFAULT 0)');
 }
 const PRODUTOS=[
@@ -43,5 +46,6 @@ export function importKiwify(db,{uid,hash,storage}){
  for(const p of PRODUTOS){const pid=uid();
   db.prepare('INSERT INTO products(id,owner_id,title,description,slug,price_cents,affiliate_pct,image_url,kind) VALUES(?,?,?,?,?,?,?,?,?)').run(pid,u.id,p.title,p.desc,p.slug,p.price,30,p.img,p.kind);
   p.offers.forEach(([n,v,b],i)=>db.prepare('INSERT INTO product_offers(id,product_id,name,price_cents,billing,position) VALUES(?,?,?,?,?,?)').run(uid(),pid,n,v,b,i));
+  if(p.slug===slug0)db.prepare('INSERT OR IGNORE INTO product_coupons(id,product_id,code,percent_off,active) VALUES(?,?,?,?,0)').run(uid(),pid,'TROPAVKT',15);
   if(p.course)db.prepare('INSERT OR IGNORE INTO product_courses(product_id,course_id) VALUES(?,?)').run(pid,cursos[p.course])}
 }
