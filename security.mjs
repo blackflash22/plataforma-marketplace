@@ -3,7 +3,7 @@ const sha=s=>createHash('sha256').update(s).digest('hex');
 const email=s=>String(s||'').trim().toLowerCase();
 const reply=(res,status,payload)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(payload))};
 export const sessionCookie=req=>{const token=req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('session='))?.slice(8);return /^[a-f0-9]{64}$/.test(token||'')?token:null};
-export function createSecurity(db,{now=()=>Date.now(),resetLogger=console.info,production=process.env.NODE_ENV==='production'}={}){
+export function createSecurity(db,{now=()=>Date.now(),resetLogger=console.info,production=process.env.NODE_ENV==='production',mailer=null}={}){
  db.exec('CREATE TABLE IF NOT EXISTS password_reset_tokens(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL)');
  const bucket=new Map();
  function limit(req,key,max,windowMs){
@@ -45,16 +45,20 @@ export function createSecurity(db,{now=()=>Date.now(),resetLogger=console.info,p
    const address=email(b.email);
    if(address.length>254)return reply(res,400,{error:'E-mail inválido'});
    const u=db.prepare('SELECT id FROM users WHERE email=?').get(address);
-   if(u&&!production){
+   if(u&&(!production||mailer?.configured)){
     const token=randomBytes(32).toString('hex'),expires=now()+15*60000;
     db.prepare('DELETE FROM password_reset_tokens WHERE user_id=?').run(u.id);
     db.prepare('INSERT INTO password_reset_tokens VALUES(?,?,?)').run(sha(token),u.id,expires);
-    resetLogger('LINK DE RECUPERAÇÃO LOCAL (não compartilhar): http://localhost:3000/reset.html?token='+token);
+    if(production){
+     const host=(process.env.TRUST_PROXY&&req.headers['x-forwarded-host'])||req.headers.host;
+     const link='https://'+host+'/reset.html?token='+token;
+     mailer.send({to:address,subject:'Recuperação de senha',html:'<p>Olá!</p><p>Recebemos um pedido para redefinir sua senha. O link vale por 15 minutos:</p><p><a href="'+link+'">'+link+'</a></p><p>Se não foi você, ignore este e-mail.</p>'}).then(r=>{if(!r.ok)resetLogger('[reset] envio falhou para '+address+': '+r.error)});
+    }else resetLogger('LINK DE RECUPERAÇÃO LOCAL (não compartilhar): http://localhost:3000/reset.html?token='+token);
    }
-   return reply(res,200,{notice:production?'Se existir uma conta, ela receberá instruções quando o serviço de e-mail estiver configurado.':'Se existir uma conta, um link temporário será exibido no terminal do servidor local. Não compartilhamos o link na página.'});
+   return reply(res,200,{notice:production?(mailer?.configured?'Se existir uma conta, ela receberá um link de recuperação por e-mail em instantes.':'Se existir uma conta, ela receberá instruções quando o serviço de e-mail estiver configurado.'):'Se existir uma conta, um link temporário será exibido no terminal do servidor local. Não compartilhamos o link na página.'});
   }
   if(path==='/api/auth/reset-password'){
-   if(production)return reply(res,503,{error:'Recuperação indisponível até configurar e-mail transacional.'});
+   if(production&&!mailer?.configured)return reply(res,503,{error:'Recuperação indisponível até configurar e-mail transacional.'});
    const token=String(b.token||''),password=String(b.password||'');
    if(!/^[a-f0-9]{64}$/.test(token)||password.length<12||password.length>256)return reply(res,400,{error:'Token inválido ou senha deve ter entre 12 e 256 caracteres.'});
    const row=db.prepare('SELECT user_id FROM password_reset_tokens WHERE token_hash=? AND expires>?').get(sha(token),now());

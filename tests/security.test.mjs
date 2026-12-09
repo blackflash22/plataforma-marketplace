@@ -78,3 +78,35 @@ test('encerrar todas as sessões depende de autenticação',async()=>{
   assert.equal((await f.request('/api/auth/sessions','GET',null,'u')).data.sessions.length,0);
  }finally{f.db.close()}
 });
+
+test('produção sem provedor de e-mail: reset bloqueado; com provedor: envia link e permite trocar',async()=>{
+ // sem mailer configurado
+ const sem=setup({production:true});
+ const r1=await sem.request('/api/auth/forgot-password','POST',{email:'teste@exemplo.com'});
+ assert.equal(r1.status,200);
+ assert.equal(sem.logs.length,0); // nada de link em log em produção
+ const r2=await sem.request('/api/auth/reset-password','POST',{token:'a'.repeat(64),password:'novaSenha123456'});
+ assert.equal(r2.status,503);
+ // com mailer configurado (envio simulado em memória)
+ const enviados=[];
+ const db=new DatabaseSync(':memory:');
+ db.exec("CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT,password_hash TEXT,name TEXT);CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER NOT NULL);INSERT INTO users VALUES('u','teste@exemplo.com','oldhash','Teste')");
+ const mailer={configured:true,send:async m=>{enviados.push(m);return{ok:true}}};
+ const sec=createSecurity(db,{production:true,mailer});
+ const req=Readable.from([Buffer.from(JSON.stringify({email:'teste@exemplo.com'}))]);
+ req.method='POST';req.headers={host:'app.exemplo.com'};req.socket={remoteAddress:'1.1.1.1'};
+ let status=0;const res={writeHead(n){status=n},end(){}};
+ await sec.resetHandler(req,res,'/api/auth/forgot-password',{hashPassword:s=>'H:'+s});
+ await new Promise(r=>setTimeout(r,10)); // send é assíncrono
+ assert.equal(status,200);
+ assert.equal(enviados.length,1);
+ assert.match(enviados[0].html,/reset\.html\?token=[a-f0-9]{64}/);
+ assert.equal(enviados[0].to,'teste@exemplo.com');
+ const token=enviados[0].html.match(/token=([a-f0-9]{64})/)[1];
+ const req2=Readable.from([Buffer.from(JSON.stringify({token,password:'novaSenha123456'}))]);
+ req2.method='POST';req2.headers={host:'app.exemplo.com'};req2.socket={remoteAddress:'1.1.1.1'};
+ let status2=0;const res2={writeHead(n){status2=n},end(){}};
+ await sec.resetHandler(req2,res2,'/api/auth/reset-password',{hashPassword:s=>'H:'+s});
+ assert.equal(status2,200);
+ assert.equal(db.prepare("SELECT password_hash FROM users WHERE id='u'").get().password_hash,'H:novaSenha123456');
+});
