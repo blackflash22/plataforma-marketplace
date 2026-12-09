@@ -10,6 +10,9 @@ const reply=(res,n,b)=>{res.writeHead(n,{'Content-Type':'application/json; chars
 const data=req=>new Promise((ok,fail)=>{let s='';req.on('data',c=>{s+=c;if(s.length>16000){fail(Error('Requisição muito grande'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(s||'{}'))}catch{fail(Error('JSON inválido'))}});req.on('error',fail)});
 export function setupCourses(db,root){
  const storage=(process.env.DATA_DIR?join(process.env.DATA_DIR,'videos'):process.env.VERCEL?'/tmp/plataforma-data/videos':join(root,'data','videos'));mkdirSync(storage,{recursive:true});
+ const anexos=(process.env.DATA_DIR?join(process.env.DATA_DIR,'anexos'):process.env.VERCEL?'/tmp/plataforma-data/anexos':join(root,'data','anexos'));mkdirSync(anexos,{recursive:true});
+ try{db.exec('ALTER TABLE lessons ADD COLUMN attachment_file TEXT')}catch{}
+ const anexoTipos={'application/pdf':'.pdf','application/zip':'.zip','image/jpeg':'.jpg','image/png':'.png','audio/mpeg':'.mp3','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'.docx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'.xlsx'};
  db.exec('CREATE TABLE IF NOT EXISTS courses (id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id),title TEXT NOT NULL,description TEXT NOT NULL DEFAULT "",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  db.exec('CREATE TABLE IF NOT EXISTS course_modules (id TEXT PRIMARY KEY,course_id TEXT NOT NULL REFERENCES courses(id),title TEXT NOT NULL,position INTEGER NOT NULL DEFAULT 0)');
  db.exec('CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY,module_id TEXT NOT NULL REFERENCES course_modules(id),title TEXT NOT NULL,video_file TEXT,video_mime TEXT,position INTEGER NOT NULL DEFAULT 0)');
@@ -76,7 +79,7 @@ export function setupCourses(db,root){
    for(const a of arquivos)try{unlinkSync(join(storage,a.video_file))}catch{}
    return reply(res,200,{ok:true});
   }
-  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='structure'&&method==='GET'){const c=db.prepare('SELECT * FROM courses WHERE id=?').get(parts[2]);if(!c)return reply(res,404,{error:'Curso não encontrado'});const access=c.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=?').get(c.id,user.id);if(!access)return reply(res,403,{error:'Você não tem acesso a este curso'});const modules=db.prepare('SELECT * FROM course_modules WHERE course_id=? ORDER BY position,id').all(c.id).map(m=>({...m,lessons:db.prepare('SELECT id,title,position,video_file IS NOT NULL AS has_video,youtube_url,content_text,attachment_name FROM lessons WHERE module_id=? ORDER BY position,id').all(m.id)}));return reply(res,200,{course:c,modules,owner:c.owner_id===user.id})}
+  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='structure'&&method==='GET'){const c=db.prepare('SELECT * FROM courses WHERE id=?').get(parts[2]);if(!c)return reply(res,404,{error:'Curso não encontrado'});const access=c.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=?').get(c.id,user.id);if(!access)return reply(res,403,{error:'Você não tem acesso a este curso'});const modules=db.prepare('SELECT * FROM course_modules WHERE course_id=? ORDER BY position,id').all(c.id).map(m=>({...m,lessons:db.prepare('SELECT id,title,position,video_file IS NOT NULL AS has_video,attachment_file IS NOT NULL AS has_attachment,youtube_url,content_text,attachment_name FROM lessons WHERE module_id=? ORDER BY position,id').all(m.id)}));return reply(res,200,{course:c,modules,owner:c.owner_id===user.id})}
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='upload'&&method==='PUT'){
    const l=lesson(parts[2]);if(!l||l.owner_id!==user.id)return reply(res,403,{error:'Sem autorização para enviar vídeo'});const mime=(req.headers['content-type']||'').split(';')[0];if(!types[mime])return reply(res,415,{error:'Apenas MP4 e WebM'});const length=Number(req.headers['content-length']);if(!Number.isSafeInteger(length)||length<1||length>MAX)return reply(res,413,{error:'O vídeo deve ter entre 1 byte e 250 MB'});const filename=id()+types[mime],dest=join(storage,filename);let seen=0;const limit=new Transform({transform(chunk,enc,cb){seen+=chunk.length;cb(seen>MAX?Error('Arquivo excede 250 MB'):null,chunk)}});try{await pipeline(req,limit,createWriteStream(dest,{flags:'wx'}));if(seen!==length)throw Error('Tamanho divergente');const old=l.video_file;db.prepare('UPDATE lessons SET video_file=?,video_mime=? WHERE id=? AND module_id=?').run(filename,mime,l.id,l.module_id);if(old)try{unlinkSync(join(storage,old))}catch{};return reply(res,200,{ok:true,size:seen})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}
   }
@@ -84,6 +87,26 @@ export function setupCourses(db,root){
    const l=lesson(parts[2]);if(!l||!l.video_file)return reply(res,404,{error:'Vídeo não encontrado'});const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=?').get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});let stat;try{stat=statSync(join(storage,l.video_file))}catch{return reply(res,404,{error:'Arquivo indisponível'})}
    const size=stat.size,range=req.headers.range;let start=0,end=size-1,status=200;if(range){const match=/^bytes=(\d*)-(\d*)$/.exec(range);if(!match||(!match[1]&&!match[2])){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}if(!match[1]){const suffix=Number(match[2]);start=Math.max(0,size-suffix)}else{start=Number(match[1]);end=match[2]?Math.min(Number(match[2]),size-1):end}if(start>end||start>=size||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}status=206}
    res.writeHead(status,{'Content-Type':l.video_mime,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',...(status===206?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})});return createReadStream(join(storage,l.video_file),{start,end}).pipe(res);
+  }
+  if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='anexo'&&method==='PUT'){
+   const l=lesson(parts[2]);if(!l||l.owner_id!==user.id)return reply(res,403,{error:'Sem autorização para anexar arquivo'});
+   const mime=(req.headers['content-type']||'').split(';')[0];if(!anexoTipos[mime])return reply(res,415,{error:'Tipo não permitido. Use PDF, ZIP, JPG, PNG, MP3, DOCX ou XLSX'});
+   const LIM=100*1024*1024;const length=Number(req.headers['content-length']);if(!Number.isSafeInteger(length)||length<1||length>LIM)return reply(res,413,{error:'O anexo deve ter entre 1 byte e 100 MB'});
+   const nome=String(new URL(req.url,'http://x').searchParams.get('nome')||'').slice(0,120)||('anexo'+anexoTipos[mime]);
+   const filename=id()+anexoTipos[mime],dest=join(anexos,filename);let seen=0;const limit=new Transform({transform(chunk,enc,cb){seen+=chunk.length;cb(seen>LIM?Error('Arquivo excede 100 MB'):null,chunk)}});
+   try{await pipeline(req,limit,createWriteStream(dest,{flags:'wx'}));if(seen!==length)throw Error('Tamanho divergente');const old=l.attachment_file;db.prepare('UPDATE lessons SET attachment_file=?,attachment_name=? WHERE id=? AND module_id=?').run(filename,nome,l.id,l.module_id);if(old)try{unlinkSync(join(anexos,old))}catch{};return reply(res,200,{ok:true,size:seen,name:nome})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}
+  }
+  if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='anexo'&&method==='GET'){
+   const l=lesson(parts[2]);if(!l||!l.attachment_file)return reply(res,404,{error:'Anexo não encontrado'});
+   const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=?').get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});
+   let stat;try{stat=statSync(join(anexos,l.attachment_file))}catch{return reply(res,404,{error:'Arquivo indisponível'})}
+   const nome=(l.attachment_name||'anexo').replace(/["\r\n]/g,'_');
+   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':stat.size,'Content-Disposition':'attachment; filename="'+nome+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});return createReadStream(join(anexos,l.attachment_file)).pipe(res);
+  }
+  if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='anexo'&&method==='DELETE'){
+   const l=lesson(parts[2]);if(!l||l.owner_id!==user.id)return reply(res,403,{error:'Sem autorização'});
+   if(l.attachment_file)try{unlinkSync(join(anexos,l.attachment_file))}catch{}
+   db.prepare('UPDATE lessons SET attachment_file=NULL WHERE id=? AND module_id=?').run(l.id,l.module_id);return reply(res,200,{ok:true,notice:'Anexo removido'})
   }
   return reply(res,404,{error:'Rota de curso não encontrada'});
  }
