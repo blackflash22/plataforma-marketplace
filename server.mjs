@@ -47,11 +47,12 @@ db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
 'CREATE TABLE IF NOT EXISTS affiliate_links(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),affiliate_id TEXT NOT NULL REFERENCES users(id),code TEXT UNIQUE NOT NULL,UNIQUE(product_id,affiliate_id))',
 'CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),affiliate_id TEXT REFERENCES users(id),buyer_name TEXT NOT NULL,buyer_email TEXT NOT NULL,amount_cents INTEGER NOT NULL,platform_fee_cents INTEGER NOT NULL,affiliate_fee_cents INTEGER NOT NULL,producer_net_cents INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)'
 ].forEach(q=>db.exec(q));
-const courseHandler=setupCourses(db,root);
+
 const entitlements=setupEntitlements(db);
 const asaas=createAsaasGateway(db,entitlements);
 const cielo=createCieloGateway(db);
 const feedbackHandler=setupFeedback(db);
+const courseOpts={};const courseHandler=setupCourses(db,root,courseOpts);
 const learningHandler=setupLearning(db);
 const analyticsHandler=setupEducationAnalytics(db);
 const telemetryHandler=setupTelemetry(db);
@@ -60,6 +61,7 @@ const mailer=createMailer();const security=createSecurity(db,{mailer});
 const uid=()=>randomBytes(12).toString('hex');
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const hash=p=>{let salt=uid();return salt+':'+scryptSync(p,salt,64).toString('hex')};
+courseOpts.mailer=mailer;courseOpts.hashPassword=hash;
 const check=(p,h)=>{try{let [s,v]=h.split(':');return timingSafeEqual(scryptSync(p,s,64),Buffer.from(v,'hex'))}catch{return false}};
 if(process.env.VERCEL||process.env.SEED_DEMO)seedDemo(db,{uid,hash});
 const checkout2=setupCheckout(db,{mailer});

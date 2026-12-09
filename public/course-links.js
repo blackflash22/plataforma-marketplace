@@ -13,6 +13,6 @@ async function refreshLinks(){
  }catch(e){message(e.message,true)}
 }
 $('#link-course').onsubmit=async e=>{e.preventDefault();try{await call('/product-courses','POST',Object.fromEntries(new FormData(e.target)));await refreshLinks();message('Curso associado ao produto!')}catch(err){message(err.message,true)}};
-$('#grant-student').onsubmit=async e=>{e.preventDefault();try{await call('/courses/grant-demo','POST',Object.fromEntries(new FormData(e.target)));e.target.reset();message('Acesso liberado para aluno cadastrado.')}catch(err){message(err.message,true)}};
+$('#grant-student').onsubmit=async e=>{e.preventDefault();try{const r=await call('/courses/invite','POST',Object.fromEntries(new FormData(e.target)));e.target.reset();message(r.notice||'Acesso liberado.')}catch(err){message(err.message,true)}};
 $('#new-course').addEventListener('submit',()=>setTimeout(refreshLinks,350));
 refreshLinks();

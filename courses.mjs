@@ -1,4 +1,4 @@
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
 import {createWriteStream,createReadStream,statSync,mkdirSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
@@ -8,7 +8,7 @@ const MAX=250*1024*1024;
 const types={'video/mp4':'.mp4','video/webm':'.webm'};
 const reply=(res,n,b)=>{res.writeHead(n,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(b))};
 const data=req=>new Promise((ok,fail)=>{let s='';req.on('data',c=>{s+=c;if(s.length>16000){fail(Error('Requisição muito grande'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(s||'{}'))}catch{fail(Error('JSON inválido'))}});req.on('error',fail)});
-export function setupCourses(db,root){
+export function setupCourses(db,root,opts={}){
  const storage=(process.env.DATA_DIR?join(process.env.DATA_DIR,'videos'):process.env.VERCEL?'/tmp/plataforma-data/videos':join(root,'data','videos'));mkdirSync(storage,{recursive:true});
  const anexos=(process.env.DATA_DIR?join(process.env.DATA_DIR,'anexos'):process.env.VERCEL?'/tmp/plataforma-data/anexos':join(root,'data','anexos'));mkdirSync(anexos,{recursive:true});
  try{db.exec('ALTER TABLE lessons ADD COLUMN attachment_file TEXT')}catch{}
@@ -31,6 +31,34 @@ export function setupCourses(db,root){
    if(!p||!c)return reply(res,403,{error:'Produto e curso devem pertencer à sua conta'});
    db.prepare('INSERT OR IGNORE INTO product_courses(product_id,course_id) VALUES(?,?)').run(p.id,c.id);
    return reply(res,200,{ok:true,notice:'Curso vinculado ao produto. Compras fictícias não liberam matrícula'});
+  }
+  if(path==='/api/courses/invite'&&method==='POST'){
+   const b=await data(req),c=owns(String(b.course_id||''),user.id),mail=String(b.email||'').trim().toLowerCase();
+   if(!c)return reply(res,403,{error:'Curso não pertence à sua conta'});
+   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)||mail.length>254)return reply(res,400,{error:'E-mail inválido'});
+   const nome=String(b.name||'').trim().slice(0,120);
+   let student=db.prepare('SELECT id,name FROM users WHERE email=?').get(mail),created=false;
+   if(!student){
+    const sid=id(),final=nome||mail.split('@')[0].slice(0,120);
+    db.prepare('INSERT INTO users(id,name,email,password_hash) VALUES(?,?,?,?)').run(sid,final,mail,opts.hashPassword?opts.hashPassword(randomBytes(18).toString('hex')):'!pendente');
+    student={id:sid,name:final};created=true;
+   }
+   db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(c.id,student.id);
+   db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(c.id,student.id,'producer_invite',user.id);
+   const host=(process.env.TRUST_PROXY&&req.headers['x-forwarded-host'])||req.headers.host,base='https://'+host;
+   let aviso;
+   if(created){
+    const token=randomBytes(32).toString('hex'),sha=t=>createHash('sha256').update(t).digest('hex'),exp=Date.now()+7*86400000;
+    db.prepare('DELETE FROM password_reset_tokens WHERE user_id=?').run(student.id);
+    db.prepare('INSERT INTO password_reset_tokens VALUES(?,?,?)').run(sha(token),student.id,exp);
+    const link=base+'/reset.html?token='+token;
+    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Seu acesso ao curso '+c.title,html:'<p>Olá, '+student.name+'!</p><p>Você recebeu acesso ao curso <strong>'+c.title+'</strong>.</p><p>Para entrar, defina sua senha por este link (válido por 7 dias):</p><p><a href="'+link+'">'+link+'</a></p><p>Depois é só acessar a área do aluno em '+base+'/student.html</p>'}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
+    aviso='Conta criada para '+mail+' e matrícula liberada. '+(opts.mailer?.configured?'O aluno recebeu um e-mail com o link para definir a senha (válido por 7 dias).':'Serviço de e-mail indisponível: peça ao aluno para usar "Esqueci minha senha" na página de login.');
+   }else{
+    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Você recebeu acesso ao curso '+c.title,html:'<p>Olá, '+student.name+'!</p><p>Você recebeu acesso ao curso <strong>'+c.title+'</strong>.</p><p>Entre com sua conta em '+base+'/student.html para assistir às aulas.</p>'}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
+    aviso='Acesso liberado para '+mail+' (a conta já existia). '+(opts.mailer?.configured?'Aviso enviado por e-mail.':'Serviço de e-mail indisponível: avise o aluno diretamente.');
+   }
+   return reply(res,200,{ok:true,created,notice:aviso});
   }
   if(path==='/api/courses/grant-demo'&&method==='POST'){
    const b=await data(req),c=owns(String(b.course_id||''),user.id),mail=String(b.email||'').trim().toLowerCase();
