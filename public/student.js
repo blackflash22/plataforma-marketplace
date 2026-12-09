@@ -125,11 +125,12 @@ function renderCourse(){
  const cov=coverFor(course.course);
  $('#view').innerHTML='<button class="subtle backrow" id="back-library">← Meus cursos</button>'
  +'<div class="course-head">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CURSO</span><h1 style="font-size:26px;margin:6px 0 8px">'+esc(course.course.title)+'</h1>'+(course.course.description?'<p style="color:var(--sf-texto2);font-size:13px;max-width:560px">'+esc(course.course.description)+'</p>':'')+'<div class="prog-big"><div class="pbar"><i id="prog-fill" style="width:0%"></i></div><b id="prog-pct">0%</b></div></div></div>'
- +'<div class="stage"><div id="media"></div><span class="lesson-tag" id="stage-tag"></span><span class="lesson-name" id="stage-name"></span><div id="wm" hidden></div></div>'
+ +'<div class="stage"><button class="teatro-btn" id="teatro-btn" title="Modo cinema (T)">⛶</button><div id="media"></div><span class="lesson-tag" id="stage-tag"></span><span class="lesson-name" id="stage-name"></span><div id="wm" hidden></div></div>'
  +'<div class="layout"><div class="panel"><h3 style="font-size:15px;margin-bottom:6px">Conteúdo do curso</h3><input id="lesson-search" class="dark" placeholder="Encontrar aula"><div id="outline"></div></div>'
  +'<div><div class="panel" id="material"></div>'
  +'<div class="panel evol" style="margin-top:18px"><h3 style="font-size:15px">Minha evolução</h3><p class="tiny2" id="evol-txt"></p><div class="btnrow"><button class="btn-play" style="margin:0;font-size:13px;padding:10px 16px" id="mark-complete"></button></div><div class="btnrow"><button class="btn-alt" id="prev-lesson">← Anterior</button><button class="btn-alt" id="next-lesson">Próxima →</button></div></div>'
  +'<div class="panel" style="margin-top:18px" id="comentarios"></div></div></div>';
+ $('#teatro-btn').onclick=()=>{const on=document.body.classList.toggle('teatro');$('#teatro-btn').textContent=on?'✕':'⛶';$('#teatro-btn').title=on?'Sair do modo cinema (T)':'Modo cinema (T)'};
  $('#back-library').onclick=()=>{leavingCurrentLesson();renderLibrary();window.scrollTo({top:0,behavior:'smooth'})};
  $('#lesson-search').oninput=drawOutline;
  $('#prev-lesson').onclick=()=>{if(selected>0){leavingCurrentLesson();selected--;drawLesson();comentarios()}};
@@ -184,7 +185,7 @@ function drawLesson(){
  if(video){
   const bar=document.createElement('div');bar.className='player-tools';
   bar.innerHTML='<button type="button" data-skip="-10" title="Voltar 10s (←)">⏪ 10s</button><button type="button" data-skip="10" title="Avançar 10s (→)">10s ⏩</button><label class="vel">Velocidade <select id="vel"><option value="0.75">0,75x</option><option value="1" selected>1x</option><option value="1.25">1,25x</option><option value="1.5">1,5x</option><option value="2">2x</option></select></label><span class="tiny2">espaço: pausar · ← →: 10s · F: tela cheia</span>';
-  video.insertAdjacentElement('afterend',bar);
+  document.querySelector('.stage').insertAdjacentElement('afterend',bar);
   bar.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{video.currentTime=Math.min(Math.max(0,video.currentTime+Number(b.dataset.skip)),video.duration||1e9)});
   bar.querySelector('#vel').onchange=e=>{video.playbackRate=Number(e.target.value)};
   const saved=progressById.get(l.id)?.position_seconds||0;
@@ -218,6 +219,7 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='ArrowRight'){e.preventDefault();video.currentTime=Math.min(video.duration||1e9,video.currentTime+10)}
  else if(e.key==='f'||e.key==='F'){e.preventDefault();if(document.fullscreenElement)document.exitFullscreen();else video.requestFullscreen?.()}
  else if(e.key==='m'||e.key==='M'){video.muted=!video.muted}
+ else if(e.key==='t'||e.key==='T'){e.preventDefault();$('#teatro-btn')?.click()}
 });
 window.addEventListener('pagehide',()=>{leavingCurrentLesson()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){const video=$('#lesson-video');if(video&&!video.paused)leavingCurrentLesson()}});
@@ -226,6 +228,7 @@ async function start(){
  if(me.must_change_password){location.href='/?next='+encodeURIComponent('/student.html'+location.search);return}
  userEmail=me.email||'';
  $('#user-name').textContent=me.name;$('#user-avatar').textContent=me.name.slice(0,1).toUpperCase();
+ $('#view').innerHTML='<div class="skel-hero"></div><div class="skel-row"><div class="skel-card"></div><div class="skel-card"></div><div class="skel-card"></div></div>';
  try{await loadLibrary();if(enrolled.length)await aplicaMarca(enrolled[0].id);renderLibrary()}catch(e){flash(e.message,true)}
  const c=new URLSearchParams(location.search).get('course');
  if(c&&enrolled.some(x=>x.id===c))openCourse(c);
