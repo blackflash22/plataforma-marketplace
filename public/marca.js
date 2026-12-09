@@ -22,7 +22,7 @@ function preview(){
 function desenhaLogo(){const b=$('#logo-box');b.innerHTML=logoUrl?'<img src="'+esc(logoUrl)+'" alt="">':'<span>Enviar logo<br>PNG ou JPG<br>até 2 MB</span>';$('#pv-logo').innerHTML=logoUrl?'<img src="'+esc(logoUrl)+'" alt="">':'';preview();}
 async function carrega(){
  const r=await fetch('/api/painel/marca');
- if(r.status===401){location.href='/app.html';return}
+ if(r.status===401){location.href='/';return}
  if(!r.ok)return;
  const j=await r.json().catch(()=>({}));
  const m=j&&j.marca;
