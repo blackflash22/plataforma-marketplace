@@ -36,7 +36,7 @@ export function setupLearning(db){
    const chosen=courseId?courses.filter(c=>c.id===courseId):courses;
    const rows=[];
    for(const c of chosen){
-    const enrolled=db.prepare('SELECT u.id,u.name,u.email FROM enrollments e JOIN users u ON u.id=e.user_id WHERE e.course_id=? ORDER BY u.name').all(c.id);
+    const enrolled=db.prepare('SELECT u.id,u.name,u.email FROM enrollments e JOIN users u ON u.id=e.user_id WHERE e.course_id=? AND e.user_id<>? ORDER BY u.name').all(c.id,user.id);
     const total=db.prepare('SELECT COUNT(*) n FROM lessons l JOIN course_modules m ON m.id=l.module_id WHERE m.course_id=?').get(c.id).n;
     const done=db.prepare('SELECT COUNT(*) n FROM lesson_progress lp JOIN lessons l ON lp.lesson_id=l.id JOIN course_modules m ON m.id=l.module_id WHERE m.course_id=? AND lp.user_id=? AND lp.completed=1');
     for(const u of enrolled){
@@ -49,6 +49,7 @@ export function setupLearning(db){
   if(path==='/api/learning/students'&&req.method==='DELETE'){
    const b=await jsonBody(req),cid=String(b.course_id||''),uid=String(b.user_id||'');
    if(!db.prepare('SELECT 1 FROM courses WHERE id=? AND owner_id=?').get(cid,user.id))return respond(res,403,{error:'Curso não pertence à sua conta'});
+   if(uid===user.id)return respond(res,409,{error:'O acesso do dono ao próprio curso não pode ser revogado'});
    const grants=db.prepare("SELECT source FROM enrollment_grants WHERE course_id=? AND user_id=?").all(cid,uid);
    if(grants.some(g=>g.source==='payment'))return respond(res,409,{error:'Matrícula de pagamento: exige fluxo de reembolso/revogação validado'});
    db.exec('BEGIN IMMEDIATE');
