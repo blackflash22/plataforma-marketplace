@@ -143,6 +143,9 @@ function progress(){
  const f=$('#prog-fill');if(f)f.style.width=pct+'%';
  const b=$('#prog-pct');if(b)b.textContent=pct+'%';
  const t=$('#evol-txt');if(t)t.textContent=fin+' de '+total+' aulas concluídas';
+ let bn=$('#evol-banner');
+ if(pct===100&&total>0){if(!bn){bn=document.createElement('div');bn.id='evol-banner';bn.className='concluido-banner';bn.textContent='🎉 Parabéns! Você concluiu este curso.';t&&t.insertAdjacentElement('afterend',bn)}}
+ else if(bn)bn.remove();
 }
 function drawOutline(){
  const q=($('#lesson-search')?.value||'').toLocaleLowerCase('pt-BR');
@@ -179,6 +182,11 @@ function drawLesson(){
  $('#mark-complete').textContent=done(l.id)?'↶ Marcar como não concluída':'✓ Marcar como concluída';
  const video=$('#lesson-video');
  if(video){
+  const bar=document.createElement('div');bar.className='player-tools';
+  bar.innerHTML='<button type="button" data-skip="-10" title="Voltar 10s (←)">⏪ 10s</button><button type="button" data-skip="10" title="Avançar 10s (→)">10s ⏩</button><label class="vel">Velocidade <select id="vel"><option value="0.75">0,75x</option><option value="1" selected>1x</option><option value="1.25">1,25x</option><option value="1.5">1,5x</option><option value="2">2x</option></select></label><span class="tiny2">espaço: pausar · ← →: 10s · F: tela cheia</span>';
+  video.insertAdjacentElement('afterend',bar);
+  bar.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{video.currentTime=Math.min(Math.max(0,video.currentTime+Number(b.dataset.skip)),video.duration||1e9)});
+  bar.querySelector('#vel').onchange=e=>{video.playbackRate=Number(e.target.value)};
   const saved=progressById.get(l.id)?.position_seconds||0;
   video.addEventListener('loadedmetadata',()=>{if(saved>0&&Number.isFinite(video.duration)&&saved<video.duration-1)video.currentTime=saved},{once:true});
   video.addEventListener('play',()=>telemetry(l.id,'play',video.currentTime));
@@ -202,6 +210,15 @@ async function comentarios(){
  document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{await api('/membros/aula/'+encodeURIComponent(l.id)+'/comentarios','DELETE',{id:b.dataset.cdel});comentarios()});
  $('#f-comentario').onsubmit=async e=>{e.preventDefault();await api('/membros/aula/'+encodeURIComponent(l.id)+'/comentarios','POST',{body:e.target.body.value});comentarios()};
 }
+document.addEventListener('keydown',e=>{
+ const tag=(e.target.tagName||'').toLowerCase();if(tag==='input'||tag==='textarea'||tag==='select'||e.target.isContentEditable)return;
+ const video=$('#lesson-video');if(!video)return;
+ if(e.key===' '||e.key==='k'){e.preventDefault();video.paused?video.play():video.pause()}
+ else if(e.key==='ArrowLeft'){e.preventDefault();video.currentTime=Math.max(0,video.currentTime-10)}
+ else if(e.key==='ArrowRight'){e.preventDefault();video.currentTime=Math.min(video.duration||1e9,video.currentTime+10)}
+ else if(e.key==='f'||e.key==='F'){e.preventDefault();if(document.fullscreenElement)document.exitFullscreen();else video.requestFullscreen?.()}
+ else if(e.key==='m'||e.key==='M'){video.muted=!video.muted}
+});
 window.addEventListener('pagehide',()=>{leavingCurrentLesson()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){const video=$('#lesson-video');if(video&&!video.paused)leavingCurrentLesson()}});
 async function start(){

@@ -332,3 +332,12 @@ section[data-tab].tab-on{display:block}
 [data-tema="escuro"] .stop-track{background:#232c3a}
 [data-tema="escuro"] .stop-row{color:#93a2b3}
 [data-tema="escuro"] .stop-row strong{color:#c3cedb}
+
+/* Fase 1: controles do player e banner de conclusão */
+.player-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.player-tools button{background:#1c2330;color:#e8ecf4;border:1px solid #2c3648;border-radius:10px;padding:7px 12px;font-size:12.5px;cursor:pointer}
+.player-tools button:hover{background:#242e40}
+.player-tools .vel{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#aab3c2}
+.player-tools .vel select{background:#1c2330;color:#e8ecf4;border:1px solid #2c3648;border-radius:8px;padding:6px 8px;font-size:12.5px}
+.player-tools .tiny2{color:#7d8797;font-size:11px;margin-left:auto}
+.concluido-banner{margin-top:10px;background:linear-gradient(120deg,#0b8a5c,#0aa06e);color:#fff;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px;text-align:center}
