@@ -25,6 +25,7 @@ export function createSecurity(db,{now=()=>Date.now(),resetLogger=console.info,p
   }catch{return false}
  }
  function secureHeaders(res){
+  if(production)res.setHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Frame-Options','DENY');
