@@ -6,6 +6,7 @@ const imgOk=v=>/^\/[A-Za-z0-9\-._\/%]{1,300}$/.test(v);
 export function setupPainel(db,{json,body}){
  addCol(db,'product_offers','image_url','TEXT');
  addCol(db,'products','checkout_title','TEXT');addCol(db,'products','checkout_message','TEXT');addCol(db,'products','checkout_button','TEXT');addCol(db,'products','thank_you','TEXT');
+ addCol(db,'products','checkout_components','TEXT NOT NULL DEFAULT "{}"');
  addCol(db,'products','email_language','TEXT NOT NULL DEFAULT "pt-BR"');addCol(db,'products','email_category','TEXT NOT NULL DEFAULT "padrao"');
  const dono=(pid,u)=>db.prepare('SELECT * FROM products WHERE id=? AND owner_id=?').get(String(pid||''),u.id);
  return async function painel(req,res,path,me){
@@ -31,8 +32,19 @@ export function setupPainel(db,{json,body}){
    if(m==='DELETE'&&id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});db.prepare('DELETE FROM product_bumps WHERE product_id=? AND bump_product_id=?').run(p.id,id);return json(res,200,{ok:true})}
   }
   if(rec==='config'){
+   const validarComponentes=c=>{
+    if(c===null||typeof c!=='object'||Array.isArray(c))return{error:'Componentes inválidos'};
+    const out={};
+    if('garantia_dias' in c){const n=Number(c.garantia_dias);if(!Number.isInteger(n)||n<0||n>365)return{error:'Garantia: 0 a 365 dias (0 = ocultar)'};out.garantia_dias=n}
+    if('selo_seguro' in c)out.selo_seguro=!!c.selo_seguro;
+    if('contagem_minutos' in c){const n=Number(c.contagem_minutos);if(!Number.isInteger(n)||n<0||n>1440)return{error:'Contagem regressiva: 0 a 1440 minutos (0 = ocultar)'};out.contagem_minutos=n}
+    if('cor_destaque' in c){const v=String(c.cor_destaque||'');if(v&&!/^#[0-9a-fA-F]{6}$/.test(v))return{error:'Cor deve ser hexadecimal (#RRGGBB)'};out.cor_destaque=v}
+    if('depoimentos' in c){if(!Array.isArray(c.depoimentos)||c.depoimentos.length>5)return{error:'Até 5 depoimentos'};out.depoimentos=c.depoimentos.map(d=>({nome:String(d&&d.nome||'').trim().slice(0,80),texto:String(d&&d.texto||'').trim().slice(0,400)})).filter(d=>d.nome&&d.texto)}
+    if('faq' in c){if(!Array.isArray(c.faq)||c.faq.length>10)return{error:'Até 10 perguntas'};out.faq=c.faq.map(f=>({pergunta:String(f&&f.pergunta||'').trim().slice(0,160),resposta:String(f&&f.resposta||'').trim().slice(0,600)})).filter(f=>f.pergunta&&f.resposta)}
+    return{value:out}
+   };
    const CAMPOS={checkout_title:120,checkout_message:600,checkout_button:60,thank_you:600,producer_display_name:120,upsell_accept_text:120,upsell_decline_text:120};
-   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{config:{checkout_title:p.checkout_title,checkout_message:p.checkout_message,checkout_button:p.checkout_button,thank_you:p.thank_you,email_language:p.email_language,email_category:p.email_category,support_email:p.support_email,sales_page:p.sales_page,producer_display_name:p.producer_display_name,upsell_product_id:p.upsell_product_id,upsell_discount_pct:p.upsell_discount_pct,upsell_accept_text:p.upsell_accept_text,upsell_decline_text:p.upsell_decline_text}})}
+   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{config:{checkout_title:p.checkout_title,checkout_message:p.checkout_message,checkout_button:p.checkout_button,thank_you:p.thank_you,email_language:p.email_language,email_category:p.email_category,support_email:p.support_email,sales_page:p.sales_page,components:JSON.parse(p.checkout_components||'{}'),producer_display_name:p.producer_display_name,upsell_product_id:p.upsell_product_id,upsell_discount_pct:p.upsell_discount_pct,upsell_accept_text:p.upsell_accept_text,upsell_decline_text:p.upsell_decline_text}})}
    if(m==='POST'){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const sets=[],vals=[],t=(v,max)=>String(v||'').trim().slice(0,max)||null;
     for(const k of Object.keys(CAMPOS))if(k in b){sets.push(k+'=?');vals.push(t(b[k],CAMPOS[k]))}
     if('email_language' in b){sets.push('email_language=?');vals.push(['pt-BR','en-US','es-ES'].includes(b.email_language)?b.email_language:'pt-BR')}
@@ -40,6 +52,7 @@ export function setupPainel(db,{json,body}){
     if('support_email' in b){const v=t(b.support_email,200);if(v&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return json(res,400,{error:'E-mail de suporte inválido'});sets.push('support_email=?');vals.push(v)}
     if('sales_page' in b){const v=t(b.sales_page,300);if(v&&!/^https:\/\/[\w.-]+\.[a-z]{2,}([/?#][^\s]*)?$/i.test(v))return json(res,400,{error:'Página de vendas deve ser uma URL https:// válida'});sets.push('sales_page=?');vals.push(v)}
     if('upsell_product_id' in b){const v=String(b.upsell_product_id||'').trim();if(v){const up=dono(v,me);if(!up||up.id===p.id)return json(res,400,{error:'Upsell deve ser outro produto seu'})}sets.push('upsell_product_id=?');vals.push(v||null)}
+    if('components' in b){const r=validarComponentes(b.components);if(r.error)return json(res,400,{error:r.error});sets.push('checkout_components=?');vals.push(JSON.stringify(r.value))}
     if('upsell_discount_pct' in b){const n=Number(b.upsell_discount_pct);if(!Number.isInteger(n)||n<0||n>90)return json(res,400,{error:'Desconto do upsell: 0 a 90%'});sets.push('upsell_discount_pct=?');vals.push(n)}
     if(!sets.length)return json(res,400,{error:'Nenhuma configuração para salvar'});
     db.prepare('UPDATE products SET '+sets.join(',')+' WHERE id=?').run(...vals,p.id);return json(res,200,{ok:true})}
