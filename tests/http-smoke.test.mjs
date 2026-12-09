@@ -18,7 +18,7 @@ test('fluxo HTTP local: navegação, autenticação, CSRF, sessões e recuperaç
  const files=readdirSync(origin).filter(n=>n.endsWith('.mjs')),assets=join(origin,'public');
  for(const file of files)copyFileSync(join(origin,file),join(temp,file));
  mkdirSync(join(temp,'public'));
- for(const file of readdirSync(assets))copyFileSync(join(assets,file),join(temp,'public',file));
+ for(const file of readdirSync(assets)){const src=join(assets,file);if(statSync(src).isDirectory()){mkdirSync(join(temp,'public',file),{recursive:true});for(const sub of readdirSync(src))copyFileSync(join(src,sub),join(temp,'public',file,sub))}else copyFileSync(src,join(temp,'public',file))}
  const port=await freePort(),base='http://127.0.0.1:'+port;
  const proc=spawn(process.execPath,['server.mjs'],{cwd:temp,env:{...process.env,PORT:String(port),NODE_ENV:'test'},stdio:['ignore','pipe','pipe']});
  let logs='';proc.stdout.on('data',b=>{logs+=String(b)});proc.stderr.on('data',b=>{logs+=String(b)});
