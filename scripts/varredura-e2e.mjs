@@ -56,6 +56,9 @@ try{
  const l1=r.body.id;
  r=await call(prod,'POST','/api/modules/'+m1+'/lessons',{title:'Aula YouTube',youtube_url:'https://www.youtube.com/watch?v=dQw4w9WgXcQ'});
  ok('criar aula com YouTube pela API',r.status===201,JSON.stringify(r.body).slice(0,80));
+ const lyt=r.body.id;
+ r=await call(prod,'POST','/api/modules/'+m1+'/lessons',{title:'Aula link ruim',youtube_url:'https://vimeo.com/12345'});
+ ok('aula com link não-YouTube rejeitada',r.status===400);
  // upload de vídeo pequeno
  const vid=Buffer.alloc(2048,7);
  const ru=await fetch(base+'/api/lessons/'+l1+'/upload',{method:'PUT',headers:{'Content-Type':'video/mp4',...prod.h()},body:vid});
@@ -63,6 +66,7 @@ try{
  ok('upload de vídeo (2KB mp4)',ru.status===200,uj.error||'ok');
  r=await call(prod,'GET','/api/courses/'+c1+'/structure');
  ok('estrutura do curso',r.status===200&&r.body.modules[0].lessons.length===2);
+ ok('youtube_url persistido na aula',r.status===200&&r.body.modules[0].lessons.some(l=>l.id===lyt&&l.youtube_url==='https://www.youtube.com/watch?v=dQw4w9WgXcQ'));
  // vídeo servido com auth
  const rv=await fetch(base+'/api/lessons/'+l1+'/video',{headers:prod.h()});
  ok('vídeo servido ao dono',rv.status===200);
@@ -186,7 +190,7 @@ try{
  r=await call(prod,'GET','/api/products/'+p1+'/images');
  ok('listar imagens do produto',r.status===200||r.status===404,String(r.status));
  // páginas estáticas
- for(const pg of ['/','/vitrine.html','/painel.html','/courses.html','/student.html','/aluno.html','/obrigado.html','/reset.html','/help.html','/reports.html','/analytics.html','/payments.html','/imagens.html','/students.html']){
+ for(const pg of ['/','/vitrine.html','/painel.html','/courses.html','/student.html','/aluno.html','/obrigado.html','/reset.html','/help.html','/reports.html','/analytics.html','/payments.html','/imagens.html','/students.html','/publicar.html']){
   const rp=await fetch(base+pg);
   ok('página '+pg,rp.status===200,String(rp.status));
  }
