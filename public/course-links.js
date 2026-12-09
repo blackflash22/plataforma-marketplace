@@ -12,7 +12,7 @@ async function refreshLinks(){
   $('#linked-list').innerHTML=l.links.length?'<h3>Vínculos ativos</h3>'+l.links.map(x=>'<p class="tiny">✓ '+escape(x.product_title)+' → '+escape(x.course_title)+'</p>').join(''):'<p class="muted">Nenhum curso associado a um produto.</p>';
  }catch(e){message(e.message,true)}
 }
-$('#link-course').onsubmit=async e=>{e.preventDefault();try{await call('/product-courses','POST',Object.fromEntries(new FormData(e.target)));await refreshLinks();message('Curso associado ao produto! Checkout segue em demonstração.')}catch(err){message(err.message,true)}};
-$('#grant-student').onsubmit=async e=>{e.preventDefault();try{await call('/courses/grant-demo','POST',Object.fromEntries(new FormData(e.target)));e.target.reset();message('Acesso de demonstração liberado para aluno cadastrado.')}catch(err){message(err.message,true)}};
+$('#link-course').onsubmit=async e=>{e.preventDefault();try{await call('/product-courses','POST',Object.fromEntries(new FormData(e.target)));await refreshLinks();message('Curso associado ao produto!')}catch(err){message(err.message,true)}};
+$('#grant-student').onsubmit=async e=>{e.preventDefault();try{await call('/courses/grant-demo','POST',Object.fromEntries(new FormData(e.target)));e.target.reset();message('Acesso liberado para aluno cadastrado.')}catch(err){message(err.message,true)}};
 $('#new-course').addEventListener('submit',()=>setTimeout(refreshLinks,350));
 refreshLinks();
