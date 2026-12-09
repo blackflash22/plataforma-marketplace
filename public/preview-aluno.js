@@ -14,8 +14,8 @@ document.querySelector('#app').innerHTML=`
 <section class="hero"><div class="hero-in"><img src="${COVER}" alt=""><div><span class="eyebrow">CONTINUE DE ONDE PAROU</span><h1>SECANDO E DEFININDO EM CASA — ANUAL</h1><p>Módulo ABDOMINAIS · Aula 1 · você parou em 4:32</p><button class="btn-play">▶ Continuar assistindo</button></div></div></section>
 <h2 class="row-t">Meus cursos <small>2 cursos</small></h2>
 <div class="rail">
- <div class="card"><div class="thumb" style="background-image:url('${COVER}')"><span class="resume">18% concluído</span><div class="meta"><h3>SECANDO E DEFININDO EM CASA — ANUAL</h3><div class="sub">33 módulos · 54 aulas</div><div class="pbar"><i style="width:18%"></i></div></div></div></div>
- <div class="card"><div class="thumb" style="background-image:url('${COVER2}')"><span class="resume">não iniciado</span><div class="meta"><h3>SECANDO E DEFININDO EM CASA — MENSAL</h3><div class="sub">33 módulos · 54 aulas</div><div class="pbar"><i style="width:0%"></i></div></div></div></div>
+ <div class="card"><div class="thumb" style="--img:url('${COVER}')"><img class="fit" src="${COVER}" alt=""><span class="resume">18% concluído</span><div class="meta"><h3>SECANDO E DEFININDO EM CASA — ANUAL</h3><div class="sub">33 módulos · 54 aulas</div><div class="pbar"><i style="width:18%"></i></div></div></div></div>
+ <div class="card"><div class="thumb" style="--img:url('${COVER2}')"><img class="fit" src="${COVER2}" alt=""><span class="resume">não iniciado</span><div class="meta"><h3>SECANDO E DEFININDO EM CASA — MENSAL</h3><div class="sub">33 módulos · 54 aulas</div><div class="pbar"><i style="width:0%"></i></div></div></div></div>
 </div>`;
 }else{
 let n=0;

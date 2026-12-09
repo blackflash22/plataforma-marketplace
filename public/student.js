@@ -43,15 +43,15 @@ function renderLibrary(){
  if(pick){
   const {c,p}=pick,cov=coverFor(c.title);
   const where=p.next?('Módulo '+esc(p.next.moduleTitle||'')+' · '+esc(p.next.title)+(p.nextPos>0?' · você parou em '+fmt(p.nextPos):'')):'Curso concluído — revise quando quiser';
-  html+='<section class="hero"><div class="hero-bg" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"></div><div class="hero-in">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CONTINUE DE ONDE PAROU</span><h1>'+esc(c.title)+'</h1><p>'+where+'</p><button class="btn-play" id="hero-play">▶ Continuar assistindo</button></div></div></section>';
+  html+='<section class="hero"><div class="hero-bg" style="'+(cov?"--img:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"></div><div class="hero-in">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CONTINUE DE ONDE PAROU</span><h1>'+esc(c.title)+'</h1><p>'+where+'</p><button class="btn-play" id="hero-play">▶ Continuar assistindo</button></div></div></section>';
  }
  html+='<h2 class="row-t">Meus cursos <small>'+enrolled.length+(enrolled.length===1?' curso':' cursos')+'</small></h2>';
  if(!enrolled.length)html+='<div class="panel empty"><h3>Nenhum curso liberado</h3><p>Se você recebeu um convite, confirme que entrou com a mesma conta do convite. O acesso é liberado pelo produtor.</p></div>';
  else html+='<div class="rail">'+enrolled.map(c=>{
   const p=libProg.get(c.id),cov=coverFor(c.title),pct=p?p.pct:0;
-  if(p&&p.expired)return '<div class="card expired"><div class="thumb" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"><span class="resume">acesso expirado</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">Seu acesso expirou'+(c.expires_at?' em '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'')+'. Renove para continuar.</div></div></div></div>';
+  if(p&&p.expired)return '<div class="card expired"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">acesso expirado</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">Seu acesso expirou'+(c.expires_at?' em '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'')+'. Renove para continuar.</div></div></div></div>';
   const validade=c.expires_at?' · acesso até '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'';
-  return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"><span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+validade+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
+  return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+validade+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
  }).join('')+'</div>';
  html+=rodapeMarca();
  $('#view').innerHTML=html;

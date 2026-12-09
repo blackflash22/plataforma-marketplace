@@ -16,7 +16,9 @@ body{background:var(--dark);color:#e7ecf3}
 .vt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:22px;padding:36px 6vw 48px}
 .vt-card{background:var(--dark-2);border:1px solid var(--dark-line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
 .vt-card:hover{transform:translateY(-4px);border-color:#37445a;box-shadow:0 24px 50px -24px rgba(0,0,0,.7)}
-.vt-art{height:180px;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff}
+.vt-art{height:200px;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;position:relative;overflow:hidden;background:#0D0F14}
+.vt-art::before{content:'';position:absolute;inset:0;background-image:var(--img);background-size:cover;background-position:center;filter:blur(18px) brightness(.55);transform:scale(1.2)}
+.vt-art img.fit{position:relative;z-index:1;width:100%;height:100%;object-fit:contain}
 .vt-body{padding:18px;display:flex;flex-direction:column;gap:6px;flex:1}
 .vt-body small{color:#7d8ea0}
 .vt-body h3{margin:0;color:#fff;font-size:17px}
