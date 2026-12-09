@@ -1,13 +1,28 @@
-.vt-top{display:flex;justify-content:space-between;align-items:center;padding:18px 6vw;background:#102d32}
-.vt-top a{color:#fff;text-decoration:none;font-weight:700}.vt-brand{font-size:22px;color:#5bd5a3!important}
-.vt-hero{padding:56px 6vw 36px;background:linear-gradient(135deg,#102d32,#16865e);color:#fff}
-.vt-hero h1{font-size:clamp(28px,5vw,46px);margin:8px 0}.vt-hero p{max-width:620px;opacity:.9}.vt-hero input{max-width:420px;margin-top:14px}
-.vt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;padding:32px 6vw}
-.vt-card{background:#fff;border:1px solid #e1e8ef;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-.vt-art{height:180px;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff}
-.vt-body{padding:16px;display:flex;flex-direction:column;gap:6px;flex:1}.vt-body small{color:#647789}.vt-body h3{margin:0}.vt-body p{margin:0;color:#46596b;flex:1}
-.vt-price{font-size:22px;font-weight:850;color:#147c5a}.vt-foot{text-align:center;padding:28px;color:#6b7c8c}
+/* Vitrine: lado de venda, escuro premium com acento lima */
+body{background:var(--dark);color:#e7ecf3}
+.vt-top{display:flex;justify-content:space-between;align-items:center;padding:16px 6vw;background:rgba(12,15,20,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--dark-line);position:sticky;top:0;z-index:10}
+.vt-top a{color:#e7ecf3;text-decoration:none;font-weight:700}
+.vt-top nav a{border:1px solid var(--dark-line);border-radius:999px;padding:9px 16px;color:var(--lime);font-size:13px}
+.vt-top nav a:hover{border-color:var(--lime);text-decoration:none}
+.vt-brand{font-size:22px;color:var(--lime)!important}
 .vt-top{width:100%}.vt-top nav{display:block!important;margin-left:auto;padding:0!important;flex:none!important}
-.vt-hero p{color:#e6f4ee!important}
-
-.vt-offers{margin:6px 0 10px;padding-left:18px;font-size:13px;color:#555}
+.vt-hero{padding:72px 6vw 44px;background:radial-gradient(900px 420px at 50% -10%,#182635 0%,var(--dark) 65%);color:#fff;text-align:center}
+.vt-hero .eyebrow{color:var(--lime)}
+.vt-hero h1{font-size:clamp(30px,5.2vw,52px);margin:10px 0 14px;font-weight:800;letter-spacing:-1.5px}
+.vt-hero p{max-width:620px;margin:0 auto;color:#9fb0c3!important}
+.vt-hero input{max-width:440px;margin-top:22px;background:var(--dark-2);border:1px solid var(--dark-line);color:#e7ecf3;border-radius:999px;padding:14px 20px}
+.vt-hero input:focus{border-color:var(--lime);box-shadow:0 0 0 4px rgba(198,242,78,.14)}
+.vt-hero input::placeholder{color:#5c6b7e}
+.vt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:22px;padding:36px 6vw 48px}
+.vt-card{background:var(--dark-2);border:1px solid var(--dark-line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.vt-card:hover{transform:translateY(-4px);border-color:#37445a;box-shadow:0 24px 50px -24px rgba(0,0,0,.7)}
+.vt-art{height:180px;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff}
+.vt-body{padding:18px;display:flex;flex-direction:column;gap:6px;flex:1}
+.vt-body small{color:#7d8ea0}
+.vt-body h3{margin:0;color:#fff;font-size:17px}
+.vt-body p{margin:0;color:#9fb0c3;flex:1;font-size:13px}
+.vt-price{font-size:24px;font-weight:800;color:var(--lime);font-family:var(--font-display)}
+.vt-offers{margin:6px 0 10px;padding-left:18px;font-size:13px;color:#9fb0c3}
+.vt-card .btn{background:var(--lime);color:var(--lime-ink);font-weight:800;margin-top:8px}
+.vt-card .btn:hover{background:#d4fa6e;text-decoration:none;box-shadow:0 12px 28px -12px rgba(198,242,78,.45)}
+.vt-foot{text-align:center;padding:28px;color:#5c6b7e;font-size:12px}
