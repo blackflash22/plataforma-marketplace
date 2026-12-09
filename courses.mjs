@@ -1,4 +1,4 @@
-import {randomBytes,createHash} from 'node:crypto';
+import {randomBytes} from 'node:crypto';
 import {createWriteStream,createReadStream,statSync,mkdirSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
@@ -37,10 +37,13 @@ export function setupCourses(db,root,opts={}){
    if(!c)return reply(res,403,{error:'Curso não pertence à sua conta'});
    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)||mail.length>254)return reply(res,400,{error:'E-mail inválido'});
    const nome=String(b.name||'').trim().slice(0,120);
-   let student=db.prepare('SELECT id,name FROM users WHERE email=?').get(mail),created=false;
+   const escHtml=t=>String(t).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+   let student=db.prepare('SELECT id,name FROM users WHERE email=?').get(mail),created=false,temp=null;
    if(!student){
+    const ALFA='23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ';
+    temp=Array.from(randomBytes(10)).map(x=>ALFA[x%ALFA.length]).join('');
     const sid=id(),final=nome||mail.split('@')[0].slice(0,120);
-    db.prepare('INSERT INTO users(id,name,email,password_hash) VALUES(?,?,?,?)').run(sid,final,mail,opts.hashPassword?opts.hashPassword(randomBytes(18).toString('hex')):'!pendente');
+    db.prepare('INSERT INTO users(id,name,email,password_hash,must_change_password) VALUES(?,?,?,?,1)').run(sid,final,mail,opts.hashPassword?opts.hashPassword(temp):'!pendente');
     student={id:sid,name:final};created=true;
    }
    db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(c.id,student.id);
@@ -48,15 +51,12 @@ export function setupCourses(db,root,opts={}){
    const host=(process.env.TRUST_PROXY&&req.headers['x-forwarded-host'])||req.headers.host,base='https://'+host;
    let aviso;
    if(created){
-    const token=randomBytes(32).toString('hex'),sha=t=>createHash('sha256').update(t).digest('hex'),exp=Date.now()+7*86400000;
-    db.prepare('DELETE FROM password_reset_tokens WHERE user_id=?').run(student.id);
-    db.prepare('INSERT INTO password_reset_tokens VALUES(?,?,?)').run(sha(token),student.id,exp);
-    const link=base+'/reset.html?token='+token;
-    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Seu acesso ao curso '+c.title,html:'<p>Olá, '+student.name+'!</p><p>Você recebeu acesso ao curso <strong>'+c.title+'</strong>.</p><p>Para entrar, defina sua senha por este link (válido por 7 dias):</p><p><a href="'+link+'">'+link+'</a></p><p>Depois é só acessar a área do aluno em '+base+'/student.html</p>'}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
-    aviso='Conta criada para '+mail+' e matrícula liberada. '+(opts.mailer?.configured?'O aluno recebeu um e-mail com o link para definir a senha (válido por 7 dias).':'Serviço de e-mail indisponível: peça ao aluno para usar "Esqueci minha senha" na página de login.');
+    const html='<p>Olá, '+escHtml(student.name)+'!</p><p>Você recebeu acesso ao curso <strong>'+escHtml(c.title)+'</strong>.</p><p>Seus dados de acesso:</p><p>Login: <strong>'+escHtml(mail)+'</strong><br>Senha temporária: <strong>'+temp+'</strong></p><p>No primeiro acesso, a plataforma vai pedir para você criar uma nova senha.</p><p>Portal do aluno: <a href="'+base+'/student.html">'+base+'/student.html</a></p>';
+    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Seu acesso ao curso '+c.title,html}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
+    aviso='Conta criada para '+mail+' e matrícula liberada. '+(opts.mailer?.configured?'O aluno recebeu por e-mail o login, a senha temporária e o link do portal do aluno.':'Serviço de e-mail indisponível: peça ao aluno para usar "Esqueci minha senha" na página de login.');
    }else{
-    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Você recebeu acesso ao curso '+c.title,html:'<p>Olá, '+student.name+'!</p><p>Você recebeu acesso ao curso <strong>'+c.title+'</strong>.</p><p>Entre com sua conta em '+base+'/student.html para assistir às aulas.</p>'}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
-    aviso='Acesso liberado para '+mail+' (a conta já existia). '+(opts.mailer?.configured?'Aviso enviado por e-mail.':'Serviço de e-mail indisponível: avise o aluno diretamente.');
+    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Você recebeu acesso ao curso '+c.title,html:'<p>Olá, '+escHtml(student.name)+'!</p><p>Você recebeu acesso ao curso <strong>'+escHtml(c.title)+'</strong>.</p><p>Entre com sua conta no portal do aluno: <a href="'+base+'/student.html">'+base+'/student.html</a></p>'}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
+    aviso='Acesso liberado para '+mail+' (a conta já existia). '+(opts.mailer?.configured?'Aviso enviado por e-mail com o link do portal do aluno.':'Serviço de e-mail indisponível: avise o aluno diretamente.');
    }
    return reply(res,200,{ok:true,created,notice:aviso});
   }

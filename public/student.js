@@ -21,7 +21,7 @@ async function saveProgress(lessonId,seconds,completed,showError=false){
 }
 let membroInfo=null,userEmail='';
 async function termosGate(id){
- if(!userEmail){try{const me=await api('/me');userEmail=me.user.email||''}catch{}}
+ if(!userEmail){try{const me=await api('/me');if(me.user.must_change_password){location.href='/';return}userEmail=me.user.email||''}catch{}}
  const info=await api('/membros/curso/'+encodeURIComponent(id));membroInfo=info;
  if(info.termos&&!info.aceito){
   $('#library').hidden=true;$('#viewer').hidden=true;$('#termos').hidden=false;
