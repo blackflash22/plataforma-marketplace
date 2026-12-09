@@ -2,6 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {createWriteStream,createReadStream,statSync,mkdirSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
+import {marcaPublica} from './marca.mjs';
 import {Transform} from 'node:stream';
 const id=()=>randomBytes(12).toString('hex');
 const MAX=250*1024*1024;
@@ -69,13 +70,20 @@ export function setupCourses(db,root,opts={}){
    db.prepare('UPDATE enrollments SET expires_at=NULL WHERE course_id=? AND user_id=?').run(c.id,student.id);
    db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(c.id,student.id,'producer_invite',user.id);
    const host=(process.env.TRUST_PROXY&&req.headers['x-forwarded-host'])||req.headers.host,base='https://'+host,link=base+'/student.html?course='+encodeURIComponent(c.id);
+   // White-label: o convite sai com a marca do produtor (nome, cor, rodape), nunca da plataforma.
+   const marca=marcaPublica(db,c.owner_id),corMarca=(marca&&marca.accent_color)||'#b8e62e';
+   const embrulho=inner=>{
+    const cab=marca&&marca.brand_name?'<div style="background:'+corMarca+';padding:14px 18px;border-radius:10px 10px 0 0;font-weight:700;font-family:sans-serif;color:#10130f;font-size:16px">'+(marca.logo_url?'<img src="'+base+marca.logo_url+'" alt="" style="height:26px;vertical-align:-6px;margin-right:8px">':'')+escHtml(marca.brand_name)+'</div>':'';
+    const rod=marca&&(marca.footer_text||marca.support_whatsapp)?'<p style="color:#666;font-size:12px;border-top:1px solid #eee;padding-top:10px;margin-top:18px">'+escHtml(marca.footer_text||'')+(marca.footer_text&&marca.support_whatsapp?' · ':'')+(marca.support_whatsapp?'Suporte: '+escHtml(marca.support_whatsapp):'')+'</p>':'';
+    return cab+'<div style="padding:18px 4px;font-family:sans-serif">'+inner.split('#b8e62e').join(corMarca)+rod+'</div>';
+   };
    let aviso;
    if(created){
     const html='<p>Olá, '+escHtml(student.name)+'!</p><p>Você recebeu acesso ao curso <strong>'+escHtml(c.title)+'</strong>.</p><p>Seus dados de acesso:</p><p>Login: <strong>'+escHtml(mail)+'</strong><br>Senha temporária: <strong>'+temp+'</strong></p><p>No primeiro acesso, a plataforma vai pedir para você criar uma nova senha.</p><p><a href="'+link+'" style="display:inline-block;background:#b8e62e;color:#10130f;font-weight:700;padding:12px 22px;border-radius:8px;text-decoration:none">Acessar meu curso →</a></p><p style="color:#666;font-size:13px">Se o botão não abrir, copie este endereço: '+link+'</p>';
-    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Seu acesso ao curso '+c.title,html}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
+    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:(marca&&marca.brand_name?marca.brand_name+' — ':'')+'Seu acesso ao curso '+c.title,html:embrulho(html)}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
     aviso='Conta criada para '+mail+' e matrícula liberada. '+(opts.mailer?.configured?'O aluno recebeu por e-mail o login, a senha temporária e o link direto do curso.':'Serviço de e-mail indisponível: peça ao aluno para usar "Esqueci minha senha" na página de login.');
    }else{
-    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Você recebeu acesso ao curso '+c.title,html:'<p>Olá, '+escHtml(student.name)+'!</p><p>Você recebeu acesso ao curso <strong>'+escHtml(c.title)+'</strong>.</p><p>Entre com sua conta e o curso abre direto na sua área do aluno:</p><p><a href="'+link+'" style="display:inline-block;background:#b8e62e;color:#10130f;font-weight:700;padding:12px 22px;border-radius:8px;text-decoration:none">Acessar meu curso →</a></p><p style="color:#666;font-size:13px">Se o botão não abrir, copie este endereço: '+link+'</p>'}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
+    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:(marca&&marca.brand_name?marca.brand_name+' — ':'')+'Você recebeu acesso ao curso '+c.title,html:embrulho('<p>Olá, '+escHtml(student.name)+'!</p><p>Você recebeu acesso ao curso <strong>'+escHtml(c.title)+'</strong>.</p><p>Entre com sua conta e o curso abre direto na sua área do aluno:</p><p><a href="'+link+'" style="display:inline-block;background:#b8e62e;color:#10130f;font-weight:700;padding:12px 22px;border-radius:8px;text-decoration:none">Acessar meu curso →</a></p><p style="color:#666;font-size:13px">Se o botão não abrir, copie este endereço: '+link+'</p>')}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
     aviso='Acesso liberado para '+mail+' (a conta já existia). '+(opts.mailer?.configured?'Aviso enviado por e-mail com o link direto do curso.':'Serviço de e-mail indisponível: avise o aluno diretamente.');
    }
    return reply(res,200,{ok:true,created,notice:aviso});

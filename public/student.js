@@ -53,9 +53,30 @@ function renderLibrary(){
   const validade=c.expires_at?' · acesso até '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'';
   return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"><span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+validade+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
  }).join('')+'</div>';
+ html+=rodapeMarca();
  $('#view').innerHTML=html;
  if(pick)$('#hero-play').onclick=()=>openCourse(pick.c.id);
  document.querySelectorAll('[data-course]').forEach(b=>b.onclick=()=>openCourse(b.dataset.course));
+}
+// White-label: aplica a marca do produtor dono do curso (nome/logo, cor, rodapé).
+let marcaCurso=null;
+async function aplicaMarca(courseId){
+ if(!courseId)return;
+ try{
+  const j=await api('/marca-curso?course='+encodeURIComponent(courseId));const m=j.marca;
+  if(!m)return;marcaCurso=m;
+  if(m.accent_color)document.documentElement.style.setProperty('--acc',m.accent_color);
+  const b=document.querySelector('.brand');
+  if(m.brand_name&&b)b.innerHTML=(m.logo_url?'<img src="'+esc(m.logo_url)+'" alt="" style="height:26px;vertical-align:-6px;margin-right:8px">':'◉ ')+esc(m.brand_name)+'<span>área do aluno</span>';
+  if(m.brand_name)document.title='Meus cursos • '+m.brand_name;
+ }catch{}
+}
+function rodapeMarca(){
+ const m=marcaCurso;if(!m)return '';
+ const soc=(m.instagram?'<a href="'+esc(/^https?:\/\//.test(m.instagram)?m.instagram:'https://instagram.com/'+m.instagram.replace(/^@/,''))+'" target="_blank" rel="noopener">Instagram</a>':'')+(m.youtube?'<a href="'+esc(/^https?:\/\//.test(m.youtube)?m.youtube:'https://youtube.com/'+m.youtube.replace(/^@/,''))+'" target="_blank" rel="noopener">YouTube</a>':'');
+ const contato=(m.support_whatsapp?'Suporte: '+esc(m.support_whatsapp):'');
+ const rod=(m.footer_text||contato)?'<div>'+esc(m.footer_text||'')+(m.footer_text&&contato?' · ':'')+contato+'</div>':'';
+ return (rod||soc)?'<footer style="margin:34px 0 10px;color:#8B93A3;font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center">'+rod+(soc?'<div style="display:flex;gap:10px">'+soc+'</div>':'')+'</footer>':'';
 }
 async function termosGate(id){
  const info=await api('/membros/curso/'+encodeURIComponent(id));membroInfo=info;
@@ -70,6 +91,7 @@ async function termosGate(id){
  return true
 }
 async function openCourse(id){
+ aplicaMarca(id);
  try{
   const item=enrolled.find(x=>x.id===id);
   if(item&&item.expired){flash('Seu acesso a este curso expirou. Renove o plano para continuar assistindo.',true);return}
@@ -170,7 +192,7 @@ async function start(){
  if(me.must_change_password){location.href='/?next='+encodeURIComponent('/student.html'+location.search);return}
  userEmail=me.email||'';
  $('#user-name').textContent=me.name;$('#user-avatar').textContent=me.name.slice(0,1).toUpperCase();
- try{await loadLibrary();renderLibrary()}catch(e){flash(e.message,true)}
+ try{await loadLibrary();if(enrolled.length)await aplicaMarca(enrolled[0].id);renderLibrary()}catch(e){flash(e.message,true)}
  const c=new URLSearchParams(location.search).get('course');
  if(c&&enrolled.some(x=>x.id===c))openCourse(c);
 }
