@@ -51,7 +51,7 @@ const views={
  dashboard:()=>{
   const ownSales=orders.filter(o=>o.owner_id===me.id);
   const total=dashboard.stats.gross,avg=dashboard.stats.qty?Math.round(total/dashboard.stats.qty):0;
-  return '<div class="section-title"><div><h2>Resumo do negócio</h2><p>Seus indicadores locais, sem pagamentos reais.</p></div><button data-go="products">+ Criar produto</button></div><div class="cards">'+
+  return '<div class="section-title"><div><h2>Resumo do negócio</h2><p>Acompanhe os indicadores das suas vendas.</p></div><button data-go="products">+ Criar produto</button></div><div class="cards">'+
    stat('▤','Vendas',dashboard.stats.qty,'Pedidos registrados na plataforma')+
    stat('↗','Faturamento registrado',cash(total),'Não representa receita liquidada')+
    stat('◎','Líquido estimado',cash(dashboard.stats.net),'Antes de custos reais do gateway')+
