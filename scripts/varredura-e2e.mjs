@@ -27,6 +27,9 @@ try{
  ok('login errado rejeitado',r.status===401);
  r=await call(prod,'GET','/api/me');
  ok('sessão persiste (/api/me)',r.status===200&&r.body.user.email==='prod1@teste.com');
+ ok('cookie sem hash de senha (st só na Vercel)',!(r.headers.getSetCookie?r.headers.getSetCookie():[]).some(c=>c.startsWith('st=')));
+ r=await call(prod,'POST','/api/login',{email:'prod1@teste.com',password:'senha-dez-chars'});
+ ok('login devolve só cookie de sessão opaco',r.status===200&&(r.headers.getSetCookie()||[]).some(c=>c.startsWith('session='))&&!(r.headers.getSetCookie()||[]).some(c=>c.startsWith('st=')));
  r=await call(prod,'GET','/api/auth/sessions');
  ok('lista de sessões',r.status===200);
  r=await call(prod,'POST','/api/auth/forgot-password',{email:'prod1@teste.com'});
