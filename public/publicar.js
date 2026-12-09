@@ -1,11 +1,11 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cash=n=>(Number(n||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const msg=(t,e)=>{$('#msg').textContent=t||'';$('#msg').style.color=e?'#b00020':'#16865e';if(t)$('#msg').scrollIntoView({block:'nearest'})};
+const msg=(t,e)=>{$('#msg').textContent=t||'';$('#msg').style.color=e?'#b00020':'#0b8a5c';if(t)$('#msg').scrollIntoView({block:'nearest'})};
 async function api(path,method='GET',data){const r=await fetch('/api'+path,{method,credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Erro');return j}
 const st={product:null,offers:[],course:null,modulos:[]};
 const ytOk=u=>!u||/(?:youtu\.be\/|v=)([\w-]{11})/.test(u);
-function steps(n){$('#steps').innerHTML=['Dados e preço','Conteúdo','Publicar'].map((t,i)=>'<span class="tag" style="'+(i+1===n?'background:#16865e;color:#fff':'')+'">'+(i+1)+'. '+t+'</span>').join(' ');[1,2,3].forEach(i=>$('#passo'+i).hidden=i!==n)}
+function steps(n){$('#steps').innerHTML=['Dados e preço','Conteúdo','Publicar'].map((t,i)=>'<span class="step-pill'+(i+1===n?' on':i+1<n?' done':'')+'">'+(i+1)+'. '+t+'</span>').join(' ');[1,2,3].forEach(i=>$('#passo'+i).hidden=i!==n)}
 // Passo 1: ofertas dinâmicas
 function addOferta(){const d=document.createElement('div');d.className='grid';d.innerHTML='<div><label>Nome do plano</label><input class="of-nome" placeholder="Ex.: Anual" maxlength="60"></div><div><label>Preço (R$)</label><input class="of-preco" type="number" min="1" step="0.01" placeholder="297.00"></div><div><label>Cobrança</label><select class="of-tipo"><option value="unico">Única</option><option value="mensal">Mensal</option><option value="anual">Anual</option></select></div><div style="align-self:end"><button type="button" class="subtle" onclick="this.parentElement.parentElement.remove()">remover</button></div>';$('#ofertas').appendChild(d)}
 $('#add-oferta').onclick=addOferta;

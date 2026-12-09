@@ -21,8 +21,8 @@ function drawTrend(data){
  if(data.timeline_suppressed){box.innerHTML='<div class="empty"><h3>Dados insuficientes para exibir o gráfico</h3><p>São necessários eventos de pelo menos três alunos distintos no período para preservar a privacidade.</p></div>';$('#trend-notice').textContent='Resultados ocultados por privacidade.';return}
  const series=data.series;
  if(!series.some(row=>row.play||row.pause||row.leave||row.ended)){box.innerHTML='<div class="empty"><h3>Sem eventos de reprodução</h3><p>Os gráficos começarão a aparecer depois que os alunos utilizarem o player atualizado.</p></div>';$('#trend-notice').textContent='';return}
- box.innerHTML=svgBars(series,{labels:['Início','Pausa','Saída','Término'],keys:['play','pause','leave','ended'],colors:['#16865e','#eab761','#f28f88','#507bd1']})+
- '<div class="chart-legend"><span><i style="background:#16865e"></i> Início</span><span><i style="background:#eab761"></i> Pausa</span><span><i style="background:#f28f88"></i> Saída</span><span><i style="background:#507bd1"></i> Término</span></div>';
+ box.innerHTML=svgBars(series,{labels:['Início','Pausa','Saída','Término'],keys:['play','pause','leave','ended'],colors:['#0b8a5c','#eab761','#f28f88','#507bd1']})+
+ '<div class="chart-legend"><span><i style="background:#0b8a5c"></i> Início</span><span><i style="background:#eab761"></i> Pausa</span><span><i style="background:#f28f88"></i> Saída</span><span><i style="background:#507bd1"></i> Término</span></div>';
  $('#trend-notice').textContent='Interações de reprodução por dia, não uma taxa de retenção.';
 }
 function drawStops(){

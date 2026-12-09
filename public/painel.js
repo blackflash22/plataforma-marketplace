@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cash=n=>(Number(n||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const msg=(t,e)=>{$('#msg').textContent=t||'';$('#msg').style.color=e?'#b00020':'#16865e'};
+const msg=(t,e)=>{$('#msg').textContent=t||'';$('#msg').style.color=e?'#b00020':'#0b8a5c'};
 const cob={unico:'único',mensal:'/mês',anual:'/ano'};
 let prods=[];
 async function api(url,method='GET',data){const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Erro');return j}

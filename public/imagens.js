@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const msg=(t,e)=>{$('#msg').textContent=t||'';$('#msg').style.color=e?'#b00020':'#16865e'};
+const msg=(t,e)=>{$('#msg').textContent=t||'';$('#msg').style.color=e?'#b00020':'#0b8a5c'};
 async function req(url,opt){const r=await fetch(url,opt);const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Erro');return j}
 async function produtos(){try{const j=await req('/api/products');$('#produto').innerHTML=j.products.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('');if(j.products.length)galeria()}catch(e){msg('Entre pelo painel do produtor para gerenciar imagens.',true)}}
 async function galeria(){const id=$('#produto').value;if(!id)return;const j=await req('/api/products/'+id+'/images');
