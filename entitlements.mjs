@@ -5,9 +5,14 @@ import {randomBytes} from 'node:crypto';
 // da cobrança com o provedor ANTES de chamar esta função.
 export function setupEntitlements(db){
  db.exec('CREATE TABLE IF NOT EXISTS product_courses(product_id TEXT NOT NULL REFERENCES products(id),course_id TEXT NOT NULL REFERENCES courses(id),PRIMARY KEY(product_id,course_id))');
+ db.exec('CREATE TABLE IF NOT EXISTS offer_courses(offer_id TEXT NOT NULL,course_id TEXT NOT NULL,PRIMARY KEY(offer_id,course_id))');
  db.exec('CREATE TABLE IF NOT EXISTS payment_events(provider TEXT NOT NULL,event_id TEXT NOT NULL,order_id TEXT NOT NULL REFERENCES orders(id),created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(provider,event_id))');
  db.exec('CREATE TABLE IF NOT EXISTS enrollment_grants(course_id TEXT NOT NULL REFERENCES courses(id),user_id TEXT NOT NULL REFERENCES users(id),source TEXT NOT NULL,source_id TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(course_id,user_id,source,source_id))');
 
+ function cursosDoPedido(order){
+  if(order.offer_id){const oc=db.prepare('SELECT course_id FROM offer_courses WHERE offer_id=?').all(order.offer_id);if(oc.length)return oc}
+  return db.prepare('SELECT course_id FROM product_courses WHERE product_id=?').all(order.product_id)
+ }
  // Chamável apenas após verificação autoritativa do pagamento.
  function applyVerifiedPayment({provider,eventId,orderId,amountCents,currency,paymentReference}){
   if(!provider||!eventId||!orderId||!paymentReference)throw Error('Evento incompleto');
@@ -24,7 +29,7 @@ export function setupEntitlements(db){
    db.prepare("UPDATE orders SET status='paid' WHERE id=? AND status='pending_provider'").run(orderId);
    let granted=0;
    if(buyer){
-    const courses=db.prepare('SELECT course_id FROM product_courses WHERE product_id=?').all(order.product_id);
+    const courses=cursosDoPedido(order);
     for(const row of courses){
      db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(row.course_id,buyer.id);
      const r=db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(row.course_id,buyer.id,'payment',orderId);
@@ -43,11 +48,13 @@ export function setupEntitlements(db){
   db.exec('BEGIN IMMEDIATE');
   try{
    let granted=0;
-   const rows=db.prepare("SELECT o.id AS order_id,pc.course_id FROM orders o JOIN product_courses pc ON pc.product_id=o.product_id WHERE o.buyer_email=? AND o.status='paid'").all(user.email);
-   for(const row of rows){
-    db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(row.course_id,userId);
-    const r=db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(row.course_id,userId,'payment',row.order_id);
-    granted+=Number(r.changes);
+   const rows=db.prepare("SELECT * FROM orders WHERE buyer_email=? AND status='paid'").all(user.email);
+   for(const order of rows){
+    for(const row of cursosDoPedido(order)){
+     db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(row.course_id,userId);
+     const r=db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(row.course_id,userId,'payment',order.id);
+     granted+=Number(r.changes);
+    }
    }
    db.exec('COMMIT');return granted;
   }catch(e){db.exec('ROLLBACK');throw e}
