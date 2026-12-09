@@ -35,13 +35,14 @@ export function setupCourses(db,root,opts={}){
  db.exec('CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY,module_id TEXT NOT NULL REFERENCES course_modules(id),title TEXT NOT NULL,video_file TEXT,video_mime TEXT,position INTEGER NOT NULL DEFAULT 0)');
  db.exec('CREATE TABLE IF NOT EXISTS enrollments (course_id TEXT NOT NULL REFERENCES courses(id),user_id TEXT NOT NULL REFERENCES users(id),PRIMARY KEY(course_id,user_id))');
  try{db.exec('ALTER TABLE enrollments ADD COLUMN expires_at TEXT')}catch{}
+ try{db.exec("ALTER TABLE courses ADD COLUMN cover_url TEXT NOT NULL DEFAULT ''")}catch{}
  const ativa="(expires_at IS NULL OR expires_at>datetime('now'))";
  db.exec('INSERT OR IGNORE INTO enrollments(course_id,user_id) SELECT id,owner_id FROM courses');
  const owns=(courseId,userId)=>db.prepare('SELECT * FROM courses WHERE id=? AND owner_id=?').get(courseId,userId);
  const lesson=(lessonId)=>db.prepare('SELECT l.*,m.course_id,c.owner_id FROM lessons l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id WHERE l.id=?').get(lessonId);
  async function handle(req,res,path,user){
   const method=req.method;
-  if(path==='/api/courses'&&method==='GET'){if(!user)return reply(res,401,{error:'Login necessário'});return reply(res,200,{courses:db.prepare('SELECT c.*, (SELECT COUNT(*) FROM course_modules m WHERE m.course_id=c.id) modules FROM courses c WHERE c.owner_id=? ORDER BY c.created_at DESC').all(user.id),enrolled:db.prepare("SELECT c.id,c.title,c.description,e.expires_at,(e.expires_at IS NOT NULL AND e.expires_at<=datetime('now')) AS expired FROM enrollments e JOIN courses c ON e.course_id=c.id WHERE e.user_id=?").all(user.id)})}
+  if(path==='/api/courses'&&method==='GET'){if(!user)return reply(res,401,{error:'Login necessário'});return reply(res,200,{courses:db.prepare('SELECT c.*, (SELECT COUNT(*) FROM course_modules m WHERE m.course_id=c.id) modules FROM courses c WHERE c.owner_id=? ORDER BY c.created_at DESC').all(user.id),enrolled:db.prepare("SELECT c.id,c.title,c.description,c.cover_url,e.expires_at,(e.expires_at IS NOT NULL AND e.expires_at<=datetime('now')) AS expired FROM enrollments e JOIN courses c ON e.course_id=c.id WHERE e.user_id=?").all(user.id)})}
   if(!user)return reply(res,401,{error:'Login necessário'});
   if(path==='/api/courses'&&method==='POST'){const b=await data(req),title=String(b.title||'').trim().slice(0,120),description=String(b.description||'').trim().slice(0,1500);if(title.length<3)return reply(res,400,{error:'Título do curso deve ter pelo menos 3 caracteres'});const cid=id();db.prepare('INSERT INTO courses(id,owner_id,title,description) VALUES(?,?,?,?)').run(cid,user.id,title,description);db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(cid,user.id);return reply(res,201,{id:cid})}
   if(path==='/api/courses/enroll-demo'&&method==='POST'){const b=await data(req),course=owns(String(b.course_id||''),user.id);if(!course)return reply(res,403,{error:'Somente o produtor pode liberar acesso de demonstração ao próprio curso'});db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(course.id,user.id);return reply(res,200,{ok:true,notice:'Matrícula de teste; não associada a compra real'})}
@@ -134,6 +135,15 @@ export function setupCourses(db,root,opts={}){
    db.prepare('DELETE FROM lessons WHERE module_id=?').run(m.id);
    db.prepare('DELETE FROM course_modules WHERE id=?').run(m.id);
    for(const a of arquivos)try{unlinkSync(join(storage,a.video_file))}catch{}
+   return reply(res,200,{ok:true});
+  }
+  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&!parts[3]&&method==='PATCH'){
+   const c=owns(parts[2],user.id);if(!c)return reply(res,403,{error:'Curso não encontrado ou sem permissão'});
+   const b=await data(req),capa=b.cover_url===undefined?undefined:String(b.cover_url||'').trim().slice(0,300);
+   if(capa!==undefined){
+    if(capa&&!(/^\/(?!\/)[^\s\\]*$/.test(capa)||/^https:\/\//i.test(capa)))return reply(res,400,{error:'Imagem de capa inválida (use um caminho do site, como /media/img/..., ou um link https)'});
+    db.prepare('UPDATE courses SET cover_url=? WHERE id=?').run(capa,c.id);
+   }
    return reply(res,200,{ok:true});
   }
   if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='structure'&&method==='GET'){const c=db.prepare('SELECT * FROM courses WHERE id=?').get(parts[2]);if(!c)return reply(res,404,{error:'Curso não encontrado'});const access=c.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(c.id,user.id);if(!access)return reply(res,403,{error:'Seu acesso a este curso expirou ou ainda não foi liberado'});const modules=db.prepare('SELECT * FROM course_modules WHERE course_id=? ORDER BY position,id').all(c.id).map(m=>({...m,lessons:db.prepare('SELECT id,title,position,video_file IS NOT NULL AS has_video,attachment_file IS NOT NULL AS has_attachment,youtube_url,content_text,attachment_name FROM lessons WHERE module_id=? ORDER BY position,id').all(m.id)}));return reply(res,200,{course:c,modules,owner:c.owner_id===user.id})}

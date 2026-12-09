@@ -6,7 +6,8 @@ const telemetry=(lessonId,kind,seconds,beacon=false)=>{const payload=JSON.string
 const done=id=>progressById.get(id)?.completed===true;
 const flash=(s,bad)=>{const f=$('#student-flash');f.className=bad?'flash bad':'flash good';f.textContent=s};
 const fmt=s=>{s=Math.max(0,Math.floor(Number(s)||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const coverFor=t=>{const u=(t||'').toUpperCase();if(u.includes('ANUAL'))return '/kiwify-secando-anual.jpg';if(u.includes('MENSAL'))return '/kiwify-secando-capa.jpg';return null};
+const coverLegacy=t=>{const u=(t||'').toUpperCase();if(u.includes('ANUAL'))return '/kiwify-secando-anual.jpg';if(u.includes('MENSAL'))return '/kiwify-secando-capa.jpg';return null};
+const coverFor=c=>{const u=(c&&c.cover_url||'').trim();return u||coverLegacy(c&&c.title)};
 async function saveProgress(lessonId,seconds,completed,showError=false){
  if(!course)return;
  const pos=Math.max(0,Math.min(86400,Math.floor(Number(seconds)||0)));
@@ -41,14 +42,14 @@ function renderLibrary(){
  const pick=heroPick();
  let html='';
  if(pick){
-  const {c,p}=pick,cov=coverFor(c.title);
+  const {c,p}=pick,cov=coverFor(c);
   const where=p.next?('Módulo '+esc(p.next.moduleTitle||'')+' · '+esc(p.next.title)+(p.nextPos>0?' · você parou em '+fmt(p.nextPos):'')):'Curso concluído — revise quando quiser';
   html+='<section class="hero"><div class="hero-bg" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"></div><div class="hero-in">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CONTINUE DE ONDE PAROU</span><h1>'+esc(c.title)+'</h1><p>'+where+'</p><button class="btn-play" id="hero-play">▶ Continuar assistindo</button></div></div></section>';
  }
  html+='<h2 class="row-t">Meus cursos <small>'+enrolled.length+(enrolled.length===1?' curso':' cursos')+'</small></h2>';
  if(!enrolled.length)html+='<div class="panel empty"><h3>Nenhum curso liberado</h3><p>Se você recebeu um convite, confirme que entrou com a mesma conta do convite. O acesso é liberado pelo produtor.</p></div>';
  else html+='<div class="rail">'+enrolled.map(c=>{
-  const p=libProg.get(c.id),cov=coverFor(c.title),pct=p?p.pct:0;
+  const p=libProg.get(c.id),cov=coverFor(c),pct=p?p.pct:0;
   if(p&&p.expired)return '<div class="card expired"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">acesso expirado</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">Seu acesso expirou'+(c.expires_at?' em '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'')+'. Renove para continuar.</div></div></div></div>';
   const validade=c.expires_at?' · acesso até '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'';
   return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+validade+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
@@ -121,7 +122,7 @@ async function openCourse(id){
  }catch(e){flash(e.message,true)}
 }
 function renderCourse(){
- const cov=coverFor(course.course.title);
+ const cov=coverFor(course.course);
  $('#view').innerHTML='<button class="subtle backrow" id="back-library">← Meus cursos</button>'
  +'<div class="course-head">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CURSO</span><h1 style="font-size:26px;margin:6px 0 8px">'+esc(course.course.title)+'</h1>'+(course.course.description?'<p style="color:var(--sf-texto2);font-size:13px;max-width:560px">'+esc(course.course.description)+'</p>':'')+'<div class="prog-big"><div class="pbar"><i id="prog-fill" style="width:0%"></i></div><b id="prog-pct">0%</b></div></div></div>'
  +'<div class="stage"><div id="media"></div><span class="lesson-tag" id="stage-tag"></span><span class="lesson-name" id="stage-name"></span><div id="wm" hidden></div></div>'

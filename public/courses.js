@@ -9,6 +9,7 @@ const delBtn=(id,kind)=>'<button type="button" class="subtle" data-del="'+kind+'
 function render(){
  const {course,modules,owner}=courseData;
  let html='<h2>'+esc(course.title)+'</h2><p>'+esc(course.description)+'</p>';
+ if(owner)html+='<div class="item"><label>Imagem de capa do curso</label><div class="flex"><input id="capa-curso" value="'+esc(course.cover_url||'')+'" placeholder="/media/img/... ou https://..." maxlength="300" style="flex:1"><button type="button" class="alt" id="salvar-capa">Salvar capa</button></div><p class="tiny">Envie a imagem na página Imagens e cole o caminho aqui, ou use um link https. Ela aparece para o aluno nos cards e no topo do curso.</p>'+(course.cover_url?'<img src="'+esc(course.cover_url)+'" alt="Prévia da capa" style="max-width:240px;border-radius:10px;margin-top:10px">':'')+'</div>';
  if(owner)html+='<form id="new-module"><label>Novo módulo</label><div class="flex"><input name="title" placeholder="Ex.: Módulo 1: Introdução" required minlength="2" style="flex:1"><button>Adicionar módulo</button></div></form><hr>';
  modules.forEach((m,mi)=>{
   html+='<div class="item">';
@@ -29,6 +30,7 @@ function render(){
   html+='</div>';
  });
  $('#editor').innerHTML=html;
+ const sc=$('#salvar-capa');if(sc)sc.onclick=async()=>{try{await call('/courses/'+selected,'PATCH',{cover_url:$('#capa-curso').value});await openCourse(selected);alertMsg('Capa do curso atualizada')}catch(x){alertMsg(x.message,true)}};
  const nm=$('#new-module');if(nm)nm.onsubmit=async e=>{e.preventDefault();try{await call('/courses/'+selected+'/modules','POST',{title:new FormData(nm).get('title')});await openCourse(selected);alertMsg('Módulo criado')}catch(x){alertMsg(x.message,true)}};
  document.querySelectorAll('[data-module]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const d=new FormData(f);try{await call('/modules/'+f.dataset.module+'/lessons','POST',{title:d.get('title'),youtube_url:d.get('youtube_url')||undefined});await openCourse(selected);alertMsg('Aula criada')}catch(x){alertMsg(x.message,true)}});
  document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
