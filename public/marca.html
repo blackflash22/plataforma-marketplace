@@ -1,67 +1,80 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minha marca • Personalização</title>
+<script src="/tema.js"></script>
 <style>
 @font-face{font-family:'Sora';src:url('/fonts/sora-var-latin.woff2') format('woff2');font-weight:400}
 @font-face{font-family:'Sora';src:url('/fonts/sora-var-latin.woff2') format('woff2');font-weight:700}
 @font-face{font-family:'Inter';src:url('/fonts/inter-var-latin.woff2') format('woff2');font-weight:400}
-:root{--acc:#C6F24E}
+:root{--acc:#C6F24E;
+ --sf-bg:#0B0D12;--sf-texto:#E9ECF2;--sf-texto2:#8B93A3;--sf-texto3:#78808F;--sf-texto4:#AEB6C6;
+ --sf-painel:#12151D;--sf-painel2:#0E1118;--sf-painel3:#1D232E;--sf-input:#0D1117;
+ --sf-borda:rgba(255,255,255,.06);--sf-borda2:rgba(255,255,255,.09);--sf-borda3:rgba(255,255,255,.18);
+ --sf-topo:rgba(11,13,18,.9);--acc-txt:var(--acc);
+ color-scheme:dark}
+[data-tema="claro"]{
+ --sf-bg:#F3F5F8;--sf-texto:#151C26;--sf-texto2:#5B6675;--sf-texto3:#7C8797;--sf-texto4:#46515F;
+ --sf-painel:#FFFFFF;--sf-painel2:#F7F9FB;--sf-painel3:#E4E9F0;--sf-input:#FFFFFF;
+ --sf-borda:rgba(15,23,32,.09);--sf-borda2:rgba(15,23,32,.15);--sf-borda3:rgba(15,23,32,.3);
+ --sf-topo:rgba(243,245,248,.92);--acc-txt:color-mix(in srgb,var(--acc) 42%,#10141b);
+ color-scheme:light}
 *{margin:0;box-sizing:border-box;font-family:'Inter',system-ui,sans-serif}
-body{background:#0B0D12;color:#E9ECF2;min-height:100vh}
+body{background:var(--sf-bg);color:var(--sf-texto);min-height:100vh}
 h1,h2,h3{font-family:'Sora',sans-serif}
-.top{display:flex;align-items:center;justify-content:space-between;padding:18px 42px;background:rgba(11,13,18,.9);border-bottom:1px solid rgba(255,255,255,.05)}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 42px;background:var(--sf-topo);border-bottom:1px solid var(--sf-borda)}
 .brand{font-family:'Sora';font-weight:700;font-size:19px;color:#C6F24E;text-decoration:none}
-.brand span{color:#8B93A3;font-weight:400;font-size:13px;margin-left:6px}
-.back{font-size:12.5px;color:#8B93A3;text-decoration:none}
-.back:hover{color:#E9ECF2}
+.brand span{color:var(--sf-texto2);font-weight:400;font-size:13px;margin-left:6px}
+.back{font-size:12.5px;color:var(--sf-texto2);text-decoration:none}
+.back:hover{color:var(--sf-texto)}
 .wrap{max-width:1240px;margin:0 auto;padding:26px 42px 60px}
 .grid{display:grid;grid-template-columns:1fr 460px;gap:26px;align-items:start}
 @media(max-width:1000px){.grid{grid-template-columns:1fr}}
-.panel{background:#12151D;border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:22px 24px;margin-bottom:20px}
+.panel{background:var(--sf-painel);border:1px solid var(--sf-borda);border-radius:16px;padding:22px 24px;margin-bottom:20px}
 .panel h2{font-size:16px;margin-bottom:4px}
-.panel .sub{font-size:12.5px;color:#8B93A3;margin-bottom:16px}
-label{display:block;font-size:12px;color:#AEB6C6;margin:14px 0 6px;font-weight:600}
-input.txt,textarea{width:100%;background:#0D1117;border:1px solid rgba(255,255,255,.09);color:#E9ECF2;border-radius:10px;padding:11px 13px;font-size:13.5px;font-family:'Inter'}
+.panel .sub{font-size:12.5px;color:var(--sf-texto2);margin-bottom:16px}
+label{display:block;font-size:12px;color:var(--sf-texto4);margin:14px 0 6px;font-weight:600}
+input.txt,textarea{width:100%;background:var(--sf-input);border:1px solid var(--sf-borda2);color:var(--sf-texto);border-radius:10px;padding:11px 13px;font-size:13.5px;font-family:'Inter'}
 input.txt:focus,textarea:focus{outline:1px solid var(--acc)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .logo-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.logo-box{width:110px;height:110px;border-radius:16px;background:#0D1117;border:1.5px dashed rgba(255,255,255,.18);display:grid;place-items:center;color:#8B93A3;font-size:11px;text-align:center;cursor:pointer;overflow:hidden}
+.logo-box{width:110px;height:110px;border-radius:16px;background:var(--sf-input);border:1.5px dashed var(--sf-borda3);display:grid;place-items:center;color:var(--sf-texto2);font-size:11px;text-align:center;cursor:pointer;overflow:hidden}
 .logo-box img{max-width:100%;max-height:100%;object-fit:contain}
-.logo-hint{font-size:12px;color:#78808F;line-height:1.6}
+.logo-hint{font-size:12px;color:var(--sf-texto3);line-height:1.6}
 .btn-acc{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#0B0D12;font-weight:700;font-family:'Sora';font-size:13px;padding:9px 16px;border-radius:10px;border:0;cursor:pointer}
-.btn-ghost{background:#1D232E;color:#E9ECF2}
+.btn-ghost{background:var(--sf-painel3);color:var(--sf-texto)}
 .swatches{display:flex;gap:10px;margin-top:8px;align-items:center;flex-wrap:wrap}
 .sw{width:34px;height:34px;border-radius:10px;cursor:pointer;border:2px solid transparent}
 .sw.on{border-color:#fff}
 input[type=color]{width:44px;height:34px;border:0;background:none;cursor:pointer;padding:0}
-.pv-top{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid rgba(255,255,255,.06);background:#0E1118;border-radius:16px 16px 0 0}
-.pv-brand{display:flex;align-items:center;gap:10px;font-family:'Sora';font-weight:700;font-size:15px;color:var(--acc)}
+.pv-top{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid var(--sf-borda);background:var(--sf-painel2);border-radius:16px 16px 0 0}
+.pv-brand{display:flex;align-items:center;gap:10px;font-family:'Sora';font-weight:700;font-size:15px;color:var(--acc-txt)}
 .pv-brand img{height:26px;border-radius:6px}
-.pv-brand span{color:#8B93A3;font-weight:400;font-size:11px}
-.avatar{width:32px;height:32px;border-radius:50%;background:#1D232E;display:grid;place-items:center;color:var(--acc);font-weight:700;font-family:'Sora';font-size:13px}
-.pv-body{background:#0B0D12;border:1px solid rgba(255,255,255,.06);border-top:0;border-radius:0 0 16px 16px;padding:18px 22px}
-.pv-eyebrow{font-family:'Sora';font-size:9.5px;letter-spacing:.14em;color:var(--acc);font-weight:700}
-.pv-hero{border-radius:12px;background:linear-gradient(135deg,#1d2531,#0e1118);padding:20px;margin-top:10px}
+.pv-brand span{color:var(--sf-texto2);font-weight:400;font-size:11px}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--sf-painel3);display:grid;place-items:center;color:var(--acc);font-weight:700;font-family:'Sora';font-size:13px}
+.pv-body{background:var(--sf-bg);border:1px solid var(--sf-borda);border-top:0;border-radius:0 0 16px 16px;padding:18px 22px}
+.pv-eyebrow{font-family:'Sora';font-size:9.5px;letter-spacing:.14em;color:var(--acc-txt);font-weight:700}
+.pv-hero{border-radius:12px;background:var(--sf-painel3);padding:20px;margin-top:10px}
 .pv-hero h3{font-size:15px;margin:3px 0 5px}
-.pv-hero p{font-size:11.5px;color:#AEB6C6}
+.pv-hero p{font-size:11.5px;color:var(--sf-texto4)}
 .pv-btn{display:inline-block;background:var(--acc);color:#0B0D12;font-weight:700;font-family:'Sora';font-size:11.5px;padding:8px 16px;border-radius:8px;margin-top:10px}
-.pv-foot{margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);font-size:11px;color:#78808F;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pv-foot{margin-top:16px;padding-top:12px;border-top:1px solid var(--sf-borda);font-size:11px;color:var(--sf-texto3);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .pv-foot .soc{display:flex;gap:8px}
-.pv-foot .soc span{width:22px;height:22px;border-radius:6px;background:#1B212C;display:grid;place-items:center;font-size:10px;color:var(--acc)}
+.pv-foot .soc span{width:22px;height:22px;border-radius:6px;background:var(--sf-painel3);display:grid;place-items:center;font-size:10px;color:var(--acc)}
 .email{background:#fff;color:#1a1a1a;border-radius:14px;overflow:hidden;margin-top:14px}
 .email .eh{background:var(--acc);padding:14px 20px;font-family:'Sora';font-weight:700;color:#0B0D12;display:flex;align-items:center;gap:8px}
 .email .eh img{height:22px;border-radius:4px}
 .email .eb{padding:18px 20px;font-size:12.5px;line-height:1.6}
 .email .ebtn{display:inline-block;background:var(--acc);color:#0B0D12;font-weight:700;padding:9px 18px;border-radius:8px;font-size:12px;margin-top:10px}
 .email .ef{padding:12px 20px;font-size:10.5px;color:#888;border-top:1px solid #eee}
-.save-row{position:sticky;bottom:0;padding:14px 0;background:linear-gradient(180deg,transparent,#0B0D12 40%)}
+.save-row{position:sticky;bottom:0;padding:14px 0;background:linear-gradient(180deg,transparent,var(--sf-bg) 40%)}
 .save{width:100%;background:var(--acc);color:#0B0D12;font-weight:700;font-family:'Sora';font-size:14px;padding:14px;border-radius:12px;border:0;cursor:pointer}
 .save:disabled{opacity:.55;cursor:default}
+[data-tema="claro"] .top .brand{color:#4c7a10}
 .msg{font-size:12.5px;margin-top:10px;min-height:16px}
 .msg.ok{color:#C6F24E}.msg.erro{color:#F43F5E}
 </style></head><body>
 <header class="top"><a class="brand" href="/">◉ Plataforma<span>estúdio do produtor</span></a><a class="back" href="/">← Voltar ao painel</a></header>
 <div class="wrap">
 <h1 style="font-size:22px;margin-bottom:4px">Minha marca</h1>
-<p style="font-size:13px;color:#8B93A3;margin-bottom:22px">Personalize como seus alunos veem a área de membros, o checkout e os e-mails que recebem de você.</p>
+<p style="font-size:13px;color:var(--sf-texto2);margin-bottom:22px">Personalize como seus alunos veem a área de membros, o checkout e os e-mails que recebem de você.</p>
 <div class="grid">
 <div>
 <div class="panel"><h2>Identidade</h2><p class="sub">Logo e nome exibidos no topo da área do aluno, nos e-mails e no checkout.</p>

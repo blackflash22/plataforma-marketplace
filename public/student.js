@@ -76,7 +76,7 @@ function rodapeMarca(){
  const soc=(m.instagram?'<a href="'+esc(/^https?:\/\//.test(m.instagram)?m.instagram:'https://instagram.com/'+m.instagram.replace(/^@/,''))+'" target="_blank" rel="noopener">Instagram</a>':'')+(m.youtube?'<a href="'+esc(/^https?:\/\//.test(m.youtube)?m.youtube:'https://youtube.com/'+m.youtube.replace(/^@/,''))+'" target="_blank" rel="noopener">YouTube</a>':'');
  const contato=(m.support_whatsapp?'Suporte: '+esc(m.support_whatsapp):'');
  const rod=(m.footer_text||contato)?'<div>'+esc(m.footer_text||'')+(m.footer_text&&contato?' · ':'')+contato+'</div>':'';
- return (rod||soc)?'<footer style="margin:34px 0 10px;color:#8B93A3;font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center">'+rod+(soc?'<div style="display:flex;gap:10px">'+soc+'</div>':'')+'</footer>':'';
+ return (rod||soc)?'<footer style="margin:34px 0 10px;color:var(--sf-texto2);font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center">'+rod+(soc?'<div style="display:flex;gap:10px">'+soc+'</div>':'')+'</footer>':'';
 }
 // Boas-vindas do produtor: cartao da marca na primeira abertura do curso (por aluno).
 function mostraBoasVindas(courseId){
@@ -86,10 +86,10 @@ function mostraBoasVindas(courseId){
  const ov=document.createElement('div');
  ov.style.cssText='position:fixed;inset:0;background:rgba(5,7,10,.78);display:grid;place-items:center;z-index:60;padding:20px';
  const texto=esc(m.welcome_text).replace(/\n/g,'<br>');
- ov.innerHTML='<div style="max-width:460px;width:100%;background:#12151D;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:28px 26px;text-align:center">'
+ ov.innerHTML='<div style="max-width:460px;width:100%;background:var(--sf-painel);border:1px solid var(--sf-borda2);border-radius:18px;padding:28px 26px;text-align:center">'
  +(m.logo_url?'<img src="'+esc(m.logo_url)+'" alt="" style="height:44px;border-radius:10px;margin-bottom:14px">':'')
- +'<div style="font-family:Sora,sans-serif;font-weight:700;font-size:20px;color:var(--acc,#C6F24E);margin-bottom:10px">'+esc(m.brand_name||'Boas-vindas!')+'</div>'
- +'<p style="color:#C9D0DE;font-size:14px;line-height:1.65;margin-bottom:20px;text-align:left">'+texto+'</p>'
+ +'<div style="font-family:Sora,sans-serif;font-weight:700;font-size:20px;color:var(--acc-txt);margin-bottom:10px">'+esc(m.brand_name||'Boas-vindas!')+'</div>'
+ +'<p style="color:var(--sf-texto6);font-size:14px;line-height:1.65;margin-bottom:20px;text-align:left">'+texto+'</p>'
  +'<button id="wl-ok" style="background:var(--acc,#C6F24E);color:#0B0D12;font-weight:700;font-family:Sora,sans-serif;font-size:14px;padding:12px 30px;border-radius:10px;border:0;cursor:pointer">Começar</button></div>';
  document.body.appendChild(ov);
  ov.querySelector('#wl-ok').onclick=()=>{try{localStorage.setItem(chave,'1')}catch{};ov.remove()};
@@ -123,7 +123,7 @@ async function openCourse(id){
 function renderCourse(){
  const cov=coverFor(course.course.title);
  $('#view').innerHTML='<button class="subtle backrow" id="back-library">← Meus cursos</button>'
- +'<div class="course-head">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CURSO</span><h1 style="font-size:26px;margin:6px 0 8px">'+esc(course.course.title)+'</h1>'+(course.course.description?'<p style="color:#8B93A3;font-size:13px;max-width:560px">'+esc(course.course.description)+'</p>':'')+'<div class="prog-big"><div class="pbar"><i id="prog-fill" style="width:0%"></i></div><b id="prog-pct">0%</b></div></div></div>'
+ +'<div class="course-head">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CURSO</span><h1 style="font-size:26px;margin:6px 0 8px">'+esc(course.course.title)+'</h1>'+(course.course.description?'<p style="color:var(--sf-texto2);font-size:13px;max-width:560px">'+esc(course.course.description)+'</p>':'')+'<div class="prog-big"><div class="pbar"><i id="prog-fill" style="width:0%"></i></div><b id="prog-pct">0%</b></div></div></div>'
  +'<div class="stage"><div id="media"></div><span class="lesson-tag" id="stage-tag"></span><span class="lesson-name" id="stage-name"></span><div id="wm" hidden></div></div>'
  +'<div class="layout"><div class="panel"><h3 style="font-size:15px;margin-bottom:6px">Conteúdo do curso</h3><input id="lesson-search" class="dark" placeholder="Encontrar aula"><div id="outline"></div></div>'
  +'<div><div class="panel" id="material"></div>'
