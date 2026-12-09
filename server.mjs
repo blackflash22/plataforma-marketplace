@@ -24,11 +24,18 @@ import {createSecurity} from './security.mjs';
 import {seedDemo} from './seed.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,scryptSync,timingSafeEqual,createHash,createHmac} from 'node:crypto';
-import {mkdirSync,readFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,existsSync,copyFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 const root=import.meta.dirname;
 const dataDir=process.env.DATA_DIR||(process.env.VERCEL?'/tmp/plataforma-data':join(root,'data'));
 mkdirSync(dataDir,{recursive:true});
+// Migração pontual: com DATA_DIR apontando para o volume persistente, copia o banco e os vídeos do disco efêmero uma única vez.
+if(process.env.DATA_DIR){try{
+ const legado=join(root,'data');
+ for(const f of ['marketplace.db','marketplace.db-wal','marketplace.db-shm']){const src=join(legado,f),dst=join(dataDir,f);if(existsSync(src)&&!existsSync(dst)){copyFileSync(src,dst);console.log('migrado para o volume:',f)}}
+ const lv=join(legado,'videos'),dv=join(dataDir,'videos');
+ if(existsSync(lv)){mkdirSync(dv,{recursive:true});for(const f of readdirSync(lv)){const dst=join(dv,f);if(!existsSync(dst)){copyFileSync(join(lv,f),dst);console.log('vídeo migrado para o volume:',f)}}}
+}catch(e){console.error('migração para o volume persistente:',e.message)}}
 const db=new DatabaseSync(join(dataDir,'marketplace.db'));
 db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
 [
