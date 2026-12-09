@@ -333,3 +333,6 @@ section[data-tab].tab-on{display:block}
 [data-tema="escuro"] .stop-row{color:#93a2b3}
 [data-tema="escuro"] .stop-row strong{color:#c3cedb}
 
+
+.var-up{color:#0b8a5c;font-weight:700}
+.var-down{color:#b00020;font-weight:700}
