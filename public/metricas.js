@@ -8,7 +8,8 @@ function bars(serie,campo,cor,fmt){
  const max=Math.max(1,...serie.map(r=>Number(r[campo]||0)));
  const bw=Math.max(8,inner/serie.length*.6);
  const out=['<svg viewBox="0 0 '+width+' '+height+'" role="img" xmlns="http://www.w3.org/2000/svg">'];
- for(let i=0;i<=4;i++){const y=top+h-i*h/4;out.push('<line x1="'+left+'" y1="'+y+'" x2="'+(width-right)+'" y2="'+y+'" stroke="#e6edf1"/>','<text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end" fill="#728599" font-size="11">'+Math.round(max*i/4)+'</text>')}
+ const eixo=v=>Number.isInteger(v)?String(v):v.toFixed(1);
+ for(let i=0;i<=4;i++){const y=top+h-i*h/4;out.push('<line x1="'+left+'" y1="'+y+'" x2="'+(width-right)+'" y2="'+y+'" stroke="#e6edf1"/>','<text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end" fill="#728599" font-size="11">'+eixo(max*i/4)+'</text>')}
  serie.forEach((r,i)=>{
   const v=Number(r[campo]||0),bh=h*v/max,x=left+(i+.5)*inner/serie.length-bw/2;
   if(v>0)out.push('<rect x="'+x+'" y="'+(top+h-bh)+'" width="'+bw+'" height="'+bh+'" rx="2" fill="'+cor+'"><title>'+esc(fmt(v))+' em '+esc(r.date.slice(5).split('-').reverse().join('/'))+'</title></rect>');
