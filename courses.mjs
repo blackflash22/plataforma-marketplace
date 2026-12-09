@@ -1,4 +1,4 @@
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHmac,timingSafeEqual} from 'node:crypto';
 import {createWriteStream,createReadStream,statSync,mkdirSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
@@ -44,9 +44,17 @@ export function setupCourses(db,root,opts={}){
  db.exec('INSERT OR IGNORE INTO enrollments(course_id,user_id) SELECT id,owner_id FROM courses');
  const owns=(courseId,userId)=>db.prepare('SELECT * FROM courses WHERE id=? AND owner_id=?').get(courseId,userId);
  const lesson=(lessonId)=>db.prepare('SELECT l.*,m.course_id,c.owner_id FROM lessons l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id WHERE l.id=?').get(lessonId);
+ db.exec('CREATE TABLE IF NOT EXISTS app_settings(k TEXT PRIMARY KEY,v TEXT NOT NULL)');
+ if(!db.prepare('SELECT v FROM app_settings WHERE k=?').get('media_secret'))db.prepare('INSERT INTO app_settings(k,v) VALUES(?,?)').run('media_secret',randomBytes(32).toString('hex'));
+ const segredo=db.prepare('SELECT v FROM app_settings WHERE k=?').get('media_secret').v;
+ const MEDIA_TTL=8*3600; // URLs de mídia expiram em 8h: link copiado para fora da plataforma morre sozinho
+ const assina=(lid,uid,exp)=>createHmac('sha256',segredo).update(lid+':'+uid+':'+exp).digest('hex').slice(0,32);
+ const midiaUrl=(lid,uid)=>{const exp=Math.floor(Date.now()/1000)+MEDIA_TTL;return '?e='+exp+'&u='+uid+'&s='+assina(lid,uid,exp)};
+ const midiaUser=(lid,url)=>{try{const q=new URL(url,'http://x').searchParams;const e=Number(q.get('e')),u=q.get('u')||'',sg=q.get('s')||'';if(!Number.isSafeInteger(e)||e<Math.floor(Date.now()/1000)||!u||!sg)return null;const esp=Buffer.from(assina(lid,u,e)),rec=Buffer.from(sg);return esp.length===rec.length&&timingSafeEqual(esp,rec)?{id:u}:null}catch{return null}};
  const dripBloqueia=(l,userId)=>{if(l.owner_id===userId)return false;const dr=db.prepare('SELECT m.unlock_days dias,e.created_at base FROM course_modules m JOIN enrollments e ON e.course_id=m.course_id AND e.user_id=? WHERE m.id=?').get(userId,l.module_id);return !!(dr&&dr.dias>0&&dr.base&&db.prepare("SELECT datetime(?, '+'||?||' days')>datetime('now') bloq").get(dr.base,dr.dias).bloq)};
  async function handle(req,res,path,user){
   const method=req.method;
+  if(!user&&method==='GET'&&/^\/api\/lessons\/[^/]+\/(video|anexo)$/.test(path)){user=midiaUser(path.split('/')[3],req.url||path)}
   if(path==='/api/courses'&&method==='GET'){if(!user)return reply(res,401,{error:'Login necessário'});return reply(res,200,{courses:db.prepare('SELECT c.*, (SELECT COUNT(*) FROM course_modules m WHERE m.course_id=c.id) modules FROM courses c WHERE c.owner_id=? ORDER BY c.created_at DESC').all(user.id),enrolled:db.prepare("SELECT c.id,c.title,c.description,c.cover_url,e.expires_at,(e.expires_at IS NOT NULL AND e.expires_at<=datetime('now')) AS expired FROM enrollments e JOIN courses c ON e.course_id=c.id WHERE e.user_id=?").all(user.id)})}
   if(!user)return reply(res,401,{error:'Login necessário'});
   if(path==='/api/courses'&&method==='POST'){const b=await data(req),title=String(b.title||'').trim().slice(0,120),description=String(b.description||'').trim().slice(0,1500);if(title.length<3)return reply(res,400,{error:'Título do curso deve ter pelo menos 3 caracteres'});const cid=id();db.prepare('INSERT INTO courses(id,owner_id,title,description) VALUES(?,?,?,?)').run(cid,user.id,title,description);db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(cid,user.id);return reply(res,201,{id:cid})}
@@ -163,6 +171,9 @@ export function setupCourses(db,root,opts={}){
   return reply(res,200,{course:c,modules,owner:dono})}
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='upload'&&method==='PUT'){
    const l=lesson(parts[2]);if(!l||l.owner_id!==user.id)return reply(res,403,{error:'Sem autorização para enviar vídeo'});const mime=(req.headers['content-type']||'').split(';')[0];if(!types[mime])return reply(res,415,{error:'Apenas MP4 e WebM'});const length=Number(req.headers['content-length']);if(!Number.isSafeInteger(length)||length<1||length>MAX)return reply(res,413,{error:'O vídeo deve ter entre 1 byte e 250 MB'});const filename=id()+types[mime],dest=join(storage,filename);const f=filtroUpload(mime,MAX,'Arquivo excede 250 MB');try{await pipeline(req,f.tr,createWriteStream(dest,{flags:'wx'}));if(f.st.seen!==length)throw Error('Tamanho divergente');const old=l.video_file;db.prepare('UPDATE lessons SET video_file=?,video_mime=? WHERE id=? AND module_id=?').run(filename,mime,l.id,l.module_id);if(old)try{unlinkSync(join(storage,old))}catch{};return reply(res,200,{ok:true,size:f.st.seen})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}
+  }
+  if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='midia'&&method==='GET'){
+   const l=lesson(parts[2]);if(!l)return reply(res,404,{error:'Aula não encontrada'});const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});if(dripBloqueia(l,user.id))return reply(res,403,{error:'Esta aula ainda não foi liberada'});const q=midiaUrl(l.id,user.id);return reply(res,200,{video:l.video_file?('/api/lessons/'+l.id+'/video'+q):null,anexo:l.attachment_file?('/api/lessons/'+l.id+'/anexo'+q):null})
   }
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='video'&&method==='GET'){
    const l=lesson(parts[2]);if(!l||!l.video_file)return reply(res,404,{error:'Vídeo não encontrado'});const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});if(dripBloqueia(l,user.id))return reply(res,403,{error:'Esta aula ainda não foi liberada'});let stat;try{stat=statSync(join(storage,l.video_file))}catch{return reply(res,404,{error:'Arquivo indisponível'})}

@@ -181,12 +181,13 @@ function drawLesson(){
  $('#stage-tag').textContent=(l.moduleTitle||'')+' · AULA '+(selected+1);
  $('#stage-name').textContent=l.title;
  const yt=(/(?:youtu\.be\/|v=)([\w-]{11})/.exec(l.youtube_url||'')||[])[1];
- $('#media').innerHTML=(l.youtube_url&&!l.has_video&&yt)?'<iframe src="https://www.youtube-nocookie.com/embed/'+esc(yt)+'" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>':l.has_video?'<video id="lesson-video" controls preload="metadata" playsinline src="/api/lessons/'+esc(l.id)+'/video"></video>':'<div class="vempty"><span style="font-size:26px">▷</span><p>O produtor ainda não enviou um vídeo para esta aula.</p></div>';
+ $('#media').innerHTML=(l.youtube_url&&!l.has_video&&yt)?'<iframe src="https://www.youtube-nocookie.com/embed/'+esc(yt)+'" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>':l.has_video?'<video id="lesson-video" controls preload="metadata" playsinline></video>':'<div class="vempty"><span style="font-size:26px">▷</span><p>O produtor ainda não enviou um vídeo para esta aula.</p></div>';
  let mat='<h3 style="font-size:15px">Material da aula</h3>';
  if(l.content_text)mat+='<p class="lesson-text">'+esc(l.content_text)+'</p>';
  if(l.attachment_name)mat+=l.has_attachment?'<a class="anexo" href="/api/lessons/'+esc(l.id)+'/anexo">⬇ '+esc(l.attachment_name)+'</a>':'<p class="tiny2">📎 '+esc(l.attachment_name)+' (arquivo indisponível)</p>';
  if(!l.content_text&&!l.attachment_name)mat+='<p class="tiny2">Nenhum material nesta aula.</p>';
  $('#material').innerHTML=mat;
+ if(l.has_video||l.has_attachment)fetch('/api/lessons/'+l.id+'/midia').then(r=>r.ok?r.json():null).then(m=>{const v=$('#lesson-video');if(v&&m&&m.video)v.src=m.video;else if(v&&l.has_video)v.src='/api/lessons/'+l.id+'/video';const a=$('#material .anexo');if(a&&m&&m.anexo)a.href=m.anexo}).catch(()=>{const v=$('#lesson-video');if(v&&l.has_video)v.src='/api/lessons/'+l.id+'/video'});
  $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;
  $('#mark-complete').textContent=done(l.id)?'↶ Marcar como não concluída':'✓ Marcar como concluída';
  const video=$('#lesson-video');
