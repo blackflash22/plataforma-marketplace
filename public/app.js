@@ -38,10 +38,10 @@ function auth(){
  };
 }
 function forceChange(){
- el.innerHTML='<div class="login-page"><div class="login-intro"><div class="brand">◉ <span>Plataforma</span></div><span class="eyebrow">PRIMEIRO ACESSO</span><h1>Crie sua senha definitiva.</h1><p>Por segurança, troque a senha temporária recebida por e-mail antes de continuar.</p></div><div class="login-side"><div class="panel login-card"><span class="eyebrow">NOVA SENHA</span><h2>Defina sua nova senha</h2><form id="force-change"><label>Nova senha (12 caracteres ou mais)</label><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" placeholder="Sua nova senha" required><button class="wide">Salvar e entrar</button></form><p id="flash"></p><p class="tiny"><a href="#" id="force-logout">Sair e entrar depois</a></p></div></div></div>';
+ el.innerHTML='<div class="login-page"><div class="login-intro"><div class="brand">◉ <span>Plataforma</span></div><span class="eyebrow">PRIMEIRO ACESSO</span><h1>Crie sua senha definitiva.</h1><p>Por segurança, troque a senha temporária recebida por e-mail antes de continuar.</p></div><div class="login-side"><div class="panel login-card"><span class="eyebrow">NOVA SENHA</span><h2>Defina sua nova senha</h2><form id="force-change"><label>Senha atual (temporária)</label><input name="current" type="password" autocomplete="current-password" placeholder="Sua senha atual" required><label>Nova senha (12 caracteres ou mais)</label><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" placeholder="Sua nova senha" required><button class="wide">Salvar e entrar</button></form><p id="flash"></p><p class="tiny"><a href="#" id="force-logout">Sair e entrar depois</a></p></div></div></div>';
  document.querySelector('#force-change').onsubmit=async e=>{
   e.preventDefault();
-  try{await api('/auth/change-password','POST',{password:new FormData(e.target).get('password')});me.must_change_password=0;if(nextDest){location.href=nextDest;return}await refresh();render()}
+  try{const fd=new FormData(e.target);await api('/auth/change-password','POST',{current:fd.get('current'),password:fd.get('password')});me.must_change_password=0;if(nextDest){location.href=nextDest;return}await refresh();render()}
   catch(err){flash(err.message,true)}
  };
  document.querySelector('#force-logout').onclick=async e=>{e.preventDefault();await api('/logout','POST');me=null;auth()};

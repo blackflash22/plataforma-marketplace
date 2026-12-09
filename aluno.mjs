@@ -1,5 +1,5 @@
 // Área do aluno com cadastro e login próprios, separados do painel do produtor.
-export function setupAluno(db,{uid,hash,check,auth,json,body,email,validEmail,limit,entitlements}){
+export function setupAluno(db,{uid,hash,check,auth,json,body,email,validEmail,limit,limitKey,entitlements}){
  db.exec('CREATE TABLE IF NOT EXISTS student_accounts(user_id TEXT PRIMARY KEY REFERENCES users(id),created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  return async function aluno(req,res,path,me){
   const m=req.method;
@@ -14,8 +14,11 @@ export function setupAluno(db,{uid,hash,check,auth,json,body,email,validEmail,li
   }
   if(path==='/api/aluno/login'&&m==='POST'){
    if(limit(req,'aluno-login',12,900000))return json(res,429,{error:'Muitas tentativas. Tente mais tarde.'});
-   const b=await body(req),u=db.prepare('SELECT * FROM users WHERE email=?').get(email(b.email));
+   const b=await body(req),mail=email(b.email);
+   if(limitKey&&limitKey('aluno-login-conta:'+mail,10,900000))return json(res,429,{error:'Muitas tentativas para esta conta. Tente mais tarde.'});
+   const u=db.prepare('SELECT * FROM users WHERE email=?').get(mail);
    if(!u||!check(String(b.password||''),u.password_hash)||!db.prepare('SELECT 1 FROM student_accounts WHERE user_id=?').get(u.id))return json(res,401,{error:'Credenciais inválidas para a área do aluno'});
+   if(u.suspended)return json(res,403,{error:'Conta suspensa. Fale com o suporte da plataforma.'});
    auth(res,u.id);return json(res,200,{user:{id:u.id,name:u.name,email:u.email}});
   }
   if(path==='/api/aluno/cursos'&&m==='GET'){

@@ -6,6 +6,22 @@ import {Transform} from 'node:stream';
 const id=()=>randomBytes(12).toString('hex');
 const MAX=250*1024*1024;
 const types={'video/mp4':'.mp4','video/webm':'.webm'};
+// Validação do tipo real do arquivo (magic bytes), além do Content-Type declarado (diretriz: upload).
+const magica=(mime,b)=>{
+ if(mime==='video/mp4')return b.length>=8&&b.slice(4,8).toString('latin1')==='ftyp';
+ if(mime==='video/webm')return b.length>=4&&b.slice(0,4).toString('hex')==='1a45dfa3';
+ if(mime==='application/pdf')return b.slice(0,4).toString('latin1')==='%PDF';
+ if(mime==='application/zip'||mime==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'||mime==='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')return b.length>=4&&b[0]===0x50&&b[1]===0x4B&&b[2]===3&&b[3]===4;
+ if(mime==='image/jpeg')return b[0]===0xFF&&b[1]===0xD8;
+ if(mime==='image/png')return b.length>=4&&b.slice(0,4).toString('hex')==='89504e47';
+ if(mime==='audio/mpeg')return b.slice(0,3).toString('latin1')==='ID3'||(b[0]===0xFF&&(b[1]&0xE0)===0xE0);
+ return false;
+};
+// Stream que conta bytes, impõe o teto e exige magic bytes nos 12 primeiros bytes antes de gravar.
+const filtroUpload=(mime,max,rotulo)=>{const st={seen:0};const head=[];let hlen=0,aprovado=false;const tr=new Transform({transform(chunk,enc,cb){
+ st.seen+=chunk.length;if(st.seen>max)return cb(Error(rotulo));
+ if(!aprovado){head.push(chunk);hlen+=chunk.length;if(hlen>=12){const b=Buffer.concat(head);aprovado=true;if(!magica(mime,b))return cb(Error('O conteúdo do arquivo não corresponde ao tipo informado'));return cb(null,b)}return cb()}
+ cb(null,chunk)},flush(cb){if(!aprovado&&!magica(mime,Buffer.concat(head)))return cb(Error('O conteúdo do arquivo não corresponde ao tipo informado'));cb()}});return{st,tr}};
 const reply=(res,n,b)=>{res.writeHead(n,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(b))};
 const data=req=>new Promise((ok,fail)=>{let s='';req.on('data',c=>{s+=c;if(s.length>16000){fail(Error('Requisição muito grande'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(s||'{}'))}catch{fail(Error('JSON inválido'))}});req.on('error',fail)});
 export function setupCourses(db,root,opts={}){
@@ -113,7 +129,7 @@ export function setupCourses(db,root,opts={}){
   }
   if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='structure'&&method==='GET'){const c=db.prepare('SELECT * FROM courses WHERE id=?').get(parts[2]);if(!c)return reply(res,404,{error:'Curso não encontrado'});const access=c.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(c.id,user.id);if(!access)return reply(res,403,{error:'Seu acesso a este curso expirou ou ainda não foi liberado'});const modules=db.prepare('SELECT * FROM course_modules WHERE course_id=? ORDER BY position,id').all(c.id).map(m=>({...m,lessons:db.prepare('SELECT id,title,position,video_file IS NOT NULL AS has_video,attachment_file IS NOT NULL AS has_attachment,youtube_url,content_text,attachment_name FROM lessons WHERE module_id=? ORDER BY position,id').all(m.id)}));return reply(res,200,{course:c,modules,owner:c.owner_id===user.id})}
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='upload'&&method==='PUT'){
-   const l=lesson(parts[2]);if(!l||l.owner_id!==user.id)return reply(res,403,{error:'Sem autorização para enviar vídeo'});const mime=(req.headers['content-type']||'').split(';')[0];if(!types[mime])return reply(res,415,{error:'Apenas MP4 e WebM'});const length=Number(req.headers['content-length']);if(!Number.isSafeInteger(length)||length<1||length>MAX)return reply(res,413,{error:'O vídeo deve ter entre 1 byte e 250 MB'});const filename=id()+types[mime],dest=join(storage,filename);let seen=0;const limit=new Transform({transform(chunk,enc,cb){seen+=chunk.length;cb(seen>MAX?Error('Arquivo excede 250 MB'):null,chunk)}});try{await pipeline(req,limit,createWriteStream(dest,{flags:'wx'}));if(seen!==length)throw Error('Tamanho divergente');const old=l.video_file;db.prepare('UPDATE lessons SET video_file=?,video_mime=? WHERE id=? AND module_id=?').run(filename,mime,l.id,l.module_id);if(old)try{unlinkSync(join(storage,old))}catch{};return reply(res,200,{ok:true,size:seen})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}
+   const l=lesson(parts[2]);if(!l||l.owner_id!==user.id)return reply(res,403,{error:'Sem autorização para enviar vídeo'});const mime=(req.headers['content-type']||'').split(';')[0];if(!types[mime])return reply(res,415,{error:'Apenas MP4 e WebM'});const length=Number(req.headers['content-length']);if(!Number.isSafeInteger(length)||length<1||length>MAX)return reply(res,413,{error:'O vídeo deve ter entre 1 byte e 250 MB'});const filename=id()+types[mime],dest=join(storage,filename);const f=filtroUpload(mime,MAX,'Arquivo excede 250 MB');try{await pipeline(req,f.tr,createWriteStream(dest,{flags:'wx'}));if(f.st.seen!==length)throw Error('Tamanho divergente');const old=l.video_file;db.prepare('UPDATE lessons SET video_file=?,video_mime=? WHERE id=? AND module_id=?').run(filename,mime,l.id,l.module_id);if(old)try{unlinkSync(join(storage,old))}catch{};return reply(res,200,{ok:true,size:f.st.seen})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}
   }
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='video'&&method==='GET'){
    const l=lesson(parts[2]);if(!l||!l.video_file)return reply(res,404,{error:'Vídeo não encontrado'});const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});let stat;try{stat=statSync(join(storage,l.video_file))}catch{return reply(res,404,{error:'Arquivo indisponível'})}
@@ -125,8 +141,8 @@ export function setupCourses(db,root,opts={}){
    const mime=(req.headers['content-type']||'').split(';')[0];if(!anexoTipos[mime])return reply(res,415,{error:'Tipo não permitido. Use PDF, ZIP, JPG, PNG, MP3, DOCX ou XLSX'});
    const LIM=100*1024*1024;const length=Number(req.headers['content-length']);if(!Number.isSafeInteger(length)||length<1||length>LIM)return reply(res,413,{error:'O anexo deve ter entre 1 byte e 100 MB'});
    const nome=String(new URL(req.url,'http://x').searchParams.get('nome')||'').slice(0,120)||('anexo'+anexoTipos[mime]);
-   const filename=id()+anexoTipos[mime],dest=join(anexos,filename);let seen=0;const limit=new Transform({transform(chunk,enc,cb){seen+=chunk.length;cb(seen>LIM?Error('Arquivo excede 100 MB'):null,chunk)}});
-   try{await pipeline(req,limit,createWriteStream(dest,{flags:'wx'}));if(seen!==length)throw Error('Tamanho divergente');const old=l.attachment_file;db.prepare('UPDATE lessons SET attachment_file=?,attachment_name=? WHERE id=? AND module_id=?').run(filename,nome,l.id,l.module_id);if(old)try{unlinkSync(join(anexos,old))}catch{};return reply(res,200,{ok:true,size:seen,name:nome})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}
+   const filename=id()+anexoTipos[mime],dest=join(anexos,filename);const f=filtroUpload(mime,LIM,'Arquivo excede 100 MB');
+   try{await pipeline(req,f.tr,createWriteStream(dest,{flags:'wx'}));if(f.st.seen!==length)throw Error('Tamanho divergente');const old=l.attachment_file;db.prepare('UPDATE lessons SET attachment_file=?,attachment_name=? WHERE id=? AND module_id=?').run(filename,nome,l.id,l.module_id);if(old)try{unlinkSync(join(anexos,old))}catch{};return reply(res,200,{ok:true,size:f.st.seen,name:nome})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}
   }
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='anexo'&&method==='GET'){
    const l=lesson(parts[2]);if(!l||!l.attachment_file)return reply(res,404,{error:'Anexo não encontrado'});

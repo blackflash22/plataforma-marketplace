@@ -66,8 +66,10 @@ test('fluxo HTTP local: navegação, autenticação, CSRF, sessões e recuperaç
   const inv2=await r.json();assert.equal(inv2.created,false,'segundo convite usa a conta existente');
   r=await fetch(base+'/api/courses/invite',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,Cookie:produtor},body:JSON.stringify({course_id:curso,email:'invalido'})});
   assert.equal(r.status,400,'e-mail inválido recusado');
-  r=await fetch(base+'/api/auth/change-password',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,Cookie:produtor},body:JSON.stringify({password:'senhaTrocada45678'})});
-  assert.equal(r.status,200,'troca de senha autenticada');
+  r=await fetch(base+'/api/auth/change-password',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,Cookie:produtor},body:JSON.stringify({current:'errada-errada',password:'senhaTrocada45678'})});
+  assert.equal(r.status,400,'troca sem a senha atual correta é recusada');
+  r=await fetch(base+'/api/auth/change-password',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,Cookie:produtor},body:JSON.stringify({current:'novaSenhaSegura12345',password:'senhaTrocada45678'})});
+  assert.equal(r.status,200,'troca de senha autenticada com a senha atual');
   r=await fetch(base+'/api/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({email:unique,password:'senhaTrocada45678'})});
   assert.equal(r.status,200,'login com a senha trocada');
   r=await fetch(base+'/api/me',{headers:{Cookie:updated}});assert.equal(r.status,401);

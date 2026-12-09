@@ -6,12 +6,21 @@ export const sessionCookie=req=>{const token=req.headers.cookie?.split(';').map(
 export function createSecurity(db,{now=()=>Date.now(),resetLogger=console.info,production=process.env.NODE_ENV==='production',mailer=null}={}){
  db.exec('CREATE TABLE IF NOT EXISTS password_reset_tokens(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL)');
  const bucket=new Map();
- function limit(req,key,max,windowMs){
-  const ip=String((process.env.TRUST_PROXY&&String(req.headers['x-forwarded-for']||'').split(',')[0].trim())||req.socket?.remoteAddress||'unknown'),id=ip+':'+key,t=now();
+ db.exec("CREATE TABLE IF NOT EXISTS security_events(id INTEGER PRIMARY KEY AUTOINCREMENT,event TEXT NOT NULL,actor TEXT,ip TEXT,detail TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+ const ipDe=req=>String((process.env.TRUST_PROXY&&String(req.headers['x-forwarded-for']||'').split(',')[0].trim())||req.socket?.remoteAddress||'unknown');
+ function hit(id,max,windowMs){
+  const t=now();
   for(const [k,v] of bucket){if(v.until<t)bucket.delete(k)}
   const entry=bucket.get(id);
   if(!entry||entry.until<t){bucket.set(id,{count:1,until:t+windowMs});return false}
   entry.count++;return entry.count>max;
+ }
+ function limit(req,key,max,windowMs){return hit(ipDe(req)+':'+key,max,windowMs)}
+ // Limite por chave arbitrária (ex.: e-mail da conta): freia força bruta com rotação de IP.
+ function limitKey(key,max,windowMs){return hit('chave:'+String(key||'').slice(0,254),max,windowMs)}
+ // Log de auditoria de segurança (diretriz §6): evento, conta, IP, detalhe não sensível.
+ function audit(req,event,actor,detail){
+  try{db.prepare('INSERT INTO security_events(event,actor,ip,detail) VALUES(?,?,?,?)').run(String(event).slice(0,60),String(actor||'').slice(0,254),ipDe(req),String(detail||'').slice(0,254))}catch{}
  }
  function sameOrigin(req){
   if(['GET','HEAD','OPTIONS'].includes(req.method))return true;
@@ -90,5 +99,5 @@ export function createSecurity(db,{now=()=>Date.now(),resetLogger=console.info,p
   }
   return reply(res,405,{error:'Método inválido'});
  }
- return {limit,sameOrigin,secureHeaders,resetHandler,sessionsHandler,readJson};
+ return {limit,limitKey,audit,sameOrigin,secureHeaders,resetHandler,sessionsHandler,readJson};
 }
