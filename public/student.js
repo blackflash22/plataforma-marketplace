@@ -6,8 +6,8 @@ const telemetry=(lessonId,kind,seconds,beacon=false)=>{const payload=JSON.string
 const done=id=>progressById.get(id)?.completed===true;
 const flash=(s,bad)=>{const f=$('#student-flash');f.className=bad?'flash bad':'flash good';f.textContent=s};
 const fmt=s=>{s=Math.max(0,Math.floor(Number(s)||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-const coverLegacy=t=>{const u=(t||'').toUpperCase();if(u.includes('ANUAL'))return '/kiwify-secando-anual.jpg';if(u.includes('MENSAL'))return '/kiwify-secando-capa.jpg';return null};
-const coverFor=c=>{const u=(c&&c.cover_url||'').trim();return u||coverLegacy(c&&c.title)};
+// Sem capa pré-definida: a imagem é sempre a que o produtor configurou no curso.
+const coverFor=c=>{const u=(c&&c.cover_url||'').trim();return u||null};
 async function saveProgress(lessonId,seconds,completed,showError=false){
  if(!course)return;
  const pos=Math.max(0,Math.min(86400,Math.floor(Number(seconds)||0)));
