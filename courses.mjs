@@ -139,7 +139,9 @@ export function setupCourses(db,root,opts={}){
   }
   if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&!parts[3]&&method==='PATCH'){
    const c=owns(parts[2],user.id);if(!c)return reply(res,403,{error:'Curso não encontrado ou sem permissão'});
-   const b=await data(req),capa=b.cover_url===undefined?undefined:String(b.cover_url||'').trim().slice(0,300);
+   const b=await data(req),capa=b.cover_url===undefined?undefined:String(b.cover_url||'').trim().slice(0,300),titulo=b.title===undefined?undefined:String(b.title||'').trim().slice(0,120),descr=b.description===undefined?undefined:String(b.description||'').trim().slice(0,1500);
+   if(titulo!==undefined){if(titulo.length<3)return reply(res,400,{error:'Título do curso deve ter pelo menos 3 caracteres'});db.prepare('UPDATE courses SET title=? WHERE id=?').run(titulo,c.id)}
+   if(descr!==undefined)db.prepare('UPDATE courses SET description=? WHERE id=?').run(descr,c.id);
    if(capa!==undefined){
     if(capa&&!(/^\/(?!\/)[^\s\\]*$/.test(capa)||/^https:\/\//i.test(capa)))return reply(res,400,{error:'Imagem de capa inválida (use um caminho do site, como /media/img/..., ou um link https)'});
     db.prepare('UPDATE courses SET cover_url=? WHERE id=?').run(capa,c.id);
