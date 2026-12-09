@@ -11,7 +11,7 @@ function pdfCertificado({nome,curso,marca,data,codigo}){
   [centro(nome,30,1),378,30,2,nome],
   [centro('concluiu 100% do curso',13,0),338,13,1,'concluiu 100% do curso'],
   [centro(curso,22,1),302,22,2,curso],
-  [centro('Emitido em '+data,11,0),104,11,1,'Emitido em '+data],
+  [centro('Emitido em '+data,11,0),116,11,1,'Emitido em '+data],
   [centro('Código de verificação: '+codigo,9,0),88,9,1,'Código de verificação: '+codigo],
  ];
  let conteudo='2 w 11 906 570 400 re S 4 w 0.043 0.541 0.357 RG 36 64 720 40 re S\n';
