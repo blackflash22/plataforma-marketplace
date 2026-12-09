@@ -9,6 +9,7 @@ async function api(url,method='GET',data){const r=await fetch(url,{method,header
  catch(e){$('#card').innerHTML='<h2>Pedido não encontrado</h2><p>'+esc(e.message)+'</p>';return}
  const p=d.pedido;
  $('#card').innerHTML='<span class="eyebrow">PEDIDO CONFIRMADO (DEMONSTRAÇÃO)</span><h1 style="margin:8px 0">'+(p.mensagem?esc(p.mensagem):'Obrigado pela sua compra, '+esc(p.comprador)+'!')+'</h1><p>Produto: <b>'+esc(p.produto)+'</b> · Total: <b>'+cash(p.valor_cents)+'</b></p><p>Você receberá o acesso no e-mail informado na compra.</p>'+(p.suporte?'<p>Dúvidas? Fale com o suporte: <b>'+esc(p.suporte)+'</b></p>':'')+(p.produtor?'<p><small>Vendido por '+esc(p.produtor)+'</small></p>':'');
+ if(window.Pixels&&(d.pixels||[]).length){d.pixels.forEach(p=>Pixels.init(p));d.pixels.forEach(p=>Pixels.evento(p,'Purchase',{value:(p.valor_cents||d.pedido.valor_cents)/100,currency:'BRL'}))}
  if(!d.upsell)return;
  const u=d.upsell,box=$('#upsell');box.hidden=false;
  box.innerHTML='<span class="eyebrow">OFERTA ESPECIAL SÓ PARA VOCÊ</span><h2 style="margin:8px 0">'+esc(u.title)+'</h2>'+(u.image_url?'<img src="'+esc(u.image_url)+'" alt="" style="width:100%;max-width:320px;border-radius:12px;margin-bottom:10px">':'')+'<p>'+(u.discount_pct?'<s>'+cash(u.price_cents)+'</s> ':'')+'<b style="font-size:1.3em">'+cash(u.final_cents)+'</b>'+(u.discount_pct?' <small>(-'+u.discount_pct+'%)</small>':'')+'</p><button class="btn wide" id="aceitar">'+esc(u.accept_text)+'</button><p style="text-align:center"><a href="#" id="recusar">'+esc(u.decline_text)+'</a></p><div id="up-msg"></div>';

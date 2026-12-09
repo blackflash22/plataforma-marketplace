@@ -12,6 +12,7 @@ export function setupPosVenda(db,{json,body,registrarEmails}){
  addCol(db,'products','upsell_discount_pct','INTEGER NOT NULL DEFAULT 0');
  addCol(db,'products','upsell_accept_text','TEXT');
  addCol(db,'products','upsell_decline_text','TEXT');
+ db.exec('CREATE TABLE IF NOT EXISTS product_pixels(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),provider TEXT NOT NULL,pixel_id TEXT NOT NULL,domain TEXT,fire_on_pix INTEGER NOT NULL DEFAULT 0,fire_on_boleto INTEGER NOT NULL DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(product_id,provider))');
  addCol(db,'orders','parent_order_id','TEXT');
  addCol(db,'orders','thankyou_key','TEXT');
  const lookup=(id,key)=>{
@@ -30,7 +31,8 @@ export function setupPosVenda(db,{json,body,registrarEmails}){
     const taken=db.prepare('SELECT 1 FROM orders WHERE parent_order_id=?').get(o.id);
     if(up&&!taken){const desc=Math.round(up.price_cents*o.upsell_discount_pct/100);upsell={title:up.title,image_url:up.image_url,price_cents:up.price_cents,final_cents:up.price_cents-desc,discount_pct:o.upsell_discount_pct,accept_text:o.upsell_accept_text||'Sim, eu aceito essa oferta especial!',decline_text:o.upsell_decline_text||'Não, eu gostaria de recusar essa oferta'}}
    }
-   return json(res,200,{pedido:{id:o.id,produto:o.title,valor_cents:o.amount_cents,comprador:String(o.buyer_name||'').trim().split(' ')[0],mensagem:o.thank_you,suporte:o.support_email,produtor:o.producer_display_name},upsell,simulacao:true});
+   const pixels=db.prepare('SELECT provider,pixel_id,fire_on_pix,fire_on_boleto FROM product_pixels WHERE product_id=?').all(o.product_id);
+   return json(res,200,{pixels,pedido:{id:o.id,produto:o.title,valor_cents:o.amount_cents,comprador:String(o.buyer_name||'').trim().split(' ')[0],mensagem:o.thank_you,suporte:o.support_email,produtor:o.producer_display_name},upsell,simulacao:true});
   }
   if(id&&parts[3]==='upsell'&&m==='POST'){
    const b=await body(req),o=lookup(id,b.key);

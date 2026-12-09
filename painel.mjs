@@ -44,6 +44,12 @@ export function setupPainel(db,{json,body}){
     if(!sets.length)return json(res,400,{error:'Nenhuma configuração para salvar'});
     db.prepare('UPDATE products SET '+sets.join(',')+' WHERE id=?').run(...vals,p.id);return json(res,200,{ok:true})}
   }
+  if(rec==='pixels'){
+   const PROV=['facebook','google_ads','google_analytics','taboola','outbrain','tiktok','pinterest','kwai'];
+   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{pixels:db.prepare('SELECT id,provider,pixel_id,domain,fire_on_pix,fire_on_boleto FROM product_pixels WHERE product_id=? ORDER BY provider').all(p.id),provedores:PROV})}
+   if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const prov=String(b.provider||''),pix=String(b.pixel_id||'').trim().slice(0,80),dom=String(b.domain||'').trim().slice(0,200)||null;if(!PROV.includes(prov)||!pix)return json(res,400,{error:'Provedor inválido ou Pixel ID vazio'});db.prepare('INSERT INTO product_pixels(id,product_id,provider,pixel_id,domain,fire_on_pix,fire_on_boleto) VALUES(?,?,?,?,?,?,?) ON CONFLICT(product_id,provider) DO UPDATE SET pixel_id=excluded.pixel_id,domain=excluded.domain,fire_on_pix=excluded.fire_on_pix,fire_on_boleto=excluded.fire_on_boleto').run(uid(),p.id,prov,pix,dom,b.fire_on_pix?1:0,b.fire_on_boleto?1:0);return json(res,200,{ok:true})}
+   if(m==='DELETE'&&id){const px=db.prepare('SELECT px.* FROM product_pixels px JOIN products p ON p.id=px.product_id WHERE px.id=? AND p.owner_id=?').get(id,me.id);if(!px)return json(res,404,{error:'Pixel não encontrado'});db.prepare('DELETE FROM product_pixels WHERE id=?').run(px.id);return json(res,200,{ok:true})}
+  }
   if(rec==='emails'&&m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{emails:db.prepare('SELECT id,recipient,kind,subject,body,language,created_at FROM email_logs WHERE product_id=? ORDER BY created_at DESC LIMIT 100').all(p.id)})}
   if(rec==='assinaturas'){
    if(m==='GET')return json(res,200,{assinaturas:db.prepare('SELECT s.id,p.title,s.buyer_email,s.billing,s.amount_cents,s.status,s.next_charge_at,s.created_at FROM subscriptions s JOIN products p ON p.id=s.product_id WHERE p.owner_id=? ORDER BY s.created_at DESC LIMIT 200').all(me.id)});
