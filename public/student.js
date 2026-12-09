@@ -20,6 +20,7 @@ async function loadLibrary(){
  enrolled=(await api('/courses')).enrolled;
  libProg=new Map();
  for(const c of enrolled){
+  if(c.expired){libProg.set(c.id,{expired:true,total:0,fin:0,pct:0,modules:0});continue}
   try{
    const st=await api('/courses/'+encodeURIComponent(c.id)+'/structure');
    const all=st.modules.flatMap(m=>m.lessons.map(l=>({...l,moduleTitle:m.title})));
@@ -31,8 +32,8 @@ async function loadLibrary(){
   }catch{}
  }
 }
-function heroPick(){
- const cands=enrolled.map(c=>({c,p:libProg.get(c.id)})).filter(x=>x.p&&x.p.total);
+const heroPick=()=>{
+ const cands=enrolled.map(c=>({c,p:libProg.get(c.id)})).filter(x=>x.p&&!x.p.expired&&x.p.total);
  return cands.find(x=>x.p.pct>0&&x.p.pct<100)||cands.find(x=>x.p.pct<100)||cands[0]||null;
 }
 function renderLibrary(){
@@ -48,7 +49,9 @@ function renderLibrary(){
  if(!enrolled.length)html+='<div class="panel empty"><h3>Nenhum curso liberado</h3><p>Se você recebeu um convite, confirme que entrou com a mesma conta do convite. O acesso é liberado pelo produtor.</p></div>';
  else html+='<div class="rail">'+enrolled.map(c=>{
   const p=libProg.get(c.id),cov=coverFor(c.title),pct=p?p.pct:0;
-  return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"><span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
+  if(p&&p.expired)return '<div class="card expired"><div class="thumb" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"><span class="resume">acesso expirado</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">Seu acesso expirou'+(c.expires_at?' em '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'')+'. Renove para continuar.</div></div></div></div>';
+  const validade=c.expires_at?' · acesso até '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'';
+  return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"><span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+validade+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
  }).join('')+'</div>';
  $('#view').innerHTML=html;
  if(pick)$('#hero-play').onclick=()=>openCourse(pick.c.id);
@@ -68,6 +71,8 @@ async function termosGate(id){
 }
 async function openCourse(id){
  try{
+  const item=enrolled.find(x=>x.id===id);
+  if(item&&item.expired){flash('Seu acesso a este curso expirou. Renove o plano para continuar assistindo.',true);return}
   if(!await termosGate(id))return;
   course=await api('/courses/'+encodeURIComponent(id)+'/structure');
   lessons=course.modules.flatMap(m=>m.lessons.map(l=>({...l,moduleTitle:m.title})));

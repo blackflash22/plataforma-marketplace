@@ -6,7 +6,8 @@ export function setupMembros(db,{uid,json,body,limit}){
  addCol('courses','support_email','TEXT NOT NULL DEFAULT ""');
  db.exec('CREATE TABLE IF NOT EXISTS lesson_comments(id TEXT PRIMARY KEY,lesson_id TEXT NOT NULL REFERENCES lessons(id),user_id TEXT NOT NULL REFERENCES users(id),body TEXT NOT NULL,deleted INTEGER NOT NULL DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  db.exec('CREATE TABLE IF NOT EXISTS terms_acceptance(course_id TEXT NOT NULL REFERENCES courses(id),user_id TEXT NOT NULL REFERENCES users(id),terms_hash TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(course_id,user_id))');
- const acesso=(user,courseId,ownerId)=>ownerId===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=?').get(courseId,user.id);
+ const acesso=(user,courseId,ownerId)=>ownerId===user.id||!!db.prepare("SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND (expires_at IS NULL OR expires_at>datetime('now'))").get(courseId,user.id);
+ try{db.exec('ALTER TABLE enrollments ADD COLUMN expires_at TEXT')}catch{}
  const aula=id=>db.prepare('SELECT l.id,m.course_id,c.owner_id FROM lessons l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id WHERE l.id=?').get(id);
  const hashTerms=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return String(h)};
  return async function membros(req,res,path,parts,user){

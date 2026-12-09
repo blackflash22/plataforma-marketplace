@@ -4,6 +4,7 @@ import {randomBytes} from 'node:crypto';
 // A integração do PSP deve validar assinatura, origem, valor, moeda e estado
 // da cobrança com o provedor ANTES de chamar esta função.
 export function setupEntitlements(db){
+ try{db.exec('ALTER TABLE products ADD COLUMN duration_days INTEGER')}catch{}
  db.exec('CREATE TABLE IF NOT EXISTS product_courses(product_id TEXT NOT NULL REFERENCES products(id),course_id TEXT NOT NULL REFERENCES courses(id),PRIMARY KEY(product_id,course_id))');
  db.exec('CREATE TABLE IF NOT EXISTS offer_courses(offer_id TEXT NOT NULL,course_id TEXT NOT NULL,PRIMARY KEY(offer_id,course_id))');
  db.exec('CREATE TABLE IF NOT EXISTS payment_events(provider TEXT NOT NULL,event_id TEXT NOT NULL,order_id TEXT NOT NULL REFERENCES orders(id),created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(provider,event_id))');
@@ -12,6 +13,23 @@ export function setupEntitlements(db){
  function cursosDoPedido(order){
   if(order.offer_id){const oc=db.prepare('SELECT course_id FROM offer_courses WHERE offer_id=?').all(order.offer_id);if(oc.length)return oc}
   return db.prepare('SELECT course_id FROM product_courses WHERE product_id=?').all(order.product_id)
+ }
+ // Concede ou renova o acesso conforme a duração do produto: sem duração
+ // definida o acesso é vitalício; com duração, a renovação soma ao prazo restante.
+ let colOk=false;
+ function concederAcesso(courseId,userId,productId){
+  if(!colOk){try{db.exec('ALTER TABLE enrollments ADD COLUMN expires_at TEXT')}catch{}colOk=true}
+  db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(courseId,userId);
+  const dur=productId?db.prepare('SELECT duration_days FROM products WHERE id=?').get(productId)?.duration_days:null;
+  if(dur){
+   const cur=db.prepare('SELECT expires_at FROM enrollments WHERE course_id=? AND user_id=?').get(courseId,userId);
+   let base=new Date();
+   if(cur?.expires_at){const fim=new Date(cur.expires_at.replace(' ','T')+'Z');if(fim>base)base=fim}
+   const exp=new Date(base.getTime()+dur*86400000).toISOString().slice(0,19).replace('T',' ');
+   db.prepare('UPDATE enrollments SET expires_at=? WHERE course_id=? AND user_id=?').run(exp,courseId,userId);
+  }else{
+   db.prepare('UPDATE enrollments SET expires_at=NULL WHERE course_id=? AND user_id=?').run(courseId,userId);
+  }
  }
  // Chamável apenas após verificação autoritativa do pagamento.
  function applyVerifiedPayment({provider,eventId,orderId,amountCents,currency,paymentReference}){
@@ -31,7 +49,7 @@ export function setupEntitlements(db){
    if(buyer){
     const courses=cursosDoPedido(order);
     for(const row of courses){
-     db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(row.course_id,buyer.id);
+     concederAcesso(row.course_id,buyer.id,order.product_id);
      const r=db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(row.course_id,buyer.id,'payment',orderId);
      granted+=Number(r.changes);
     }
@@ -51,7 +69,7 @@ export function setupEntitlements(db){
    const rows=db.prepare("SELECT * FROM orders WHERE buyer_email=? AND status='paid'").all(user.email);
    for(const order of rows){
     for(const row of cursosDoPedido(order)){
-     db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(row.course_id,userId);
+     concederAcesso(row.course_id,userId,order.product_id);
      const r=db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(row.course_id,userId,'payment',order.id);
      granted+=Number(r.changes);
     }

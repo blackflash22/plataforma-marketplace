@@ -9,7 +9,12 @@ const statuses=new Set(['all','demo_approved','pending_provider','paid']);
 export function setupLearning(db){
  db.exec('CREATE TABLE IF NOT EXISTS lesson_progress(user_id TEXT NOT NULL REFERENCES users(id),lesson_id TEXT NOT NULL REFERENCES lessons(id),position_seconds INTEGER NOT NULL DEFAULT 0,completed INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,lesson_id))');
  const lesson=db.prepare('SELECT l.id,m.course_id,c.owner_id FROM lessons l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id WHERE l.id=?');
- const access=(user,courseId,ownerId)=>ownerId===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=?').get(courseId,user.id);
+ const access=(user,courseId,ownerId)=>ownerId===user.id||!!db.prepare("SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND (expires_at IS NULL OR expires_at>datetime('now'))").get(courseId,user.id);
+ try{db.exec('ALTER TABLE enrollments ADD COLUMN expires_at TEXT')}catch{}
+ // Job de expiração: o corte é aplicado na leitura (toda rota de acesso checa expires_at);
+ // esta varredura periódica registra quantas matrículas estão vencidas no momento.
+ const sweep=()=>{try{const n=db.prepare("SELECT COUNT(*) n FROM enrollments WHERE expires_at IS NOT NULL AND expires_at<=datetime('now')").get().n;if(n)console.info('[expiracao] matriculas vencidas bloqueadas: '+n)}catch{}};
+ sweep();setInterval(sweep,6*3600000).unref();
  async function handle(req,res,path,url,user){
   if(!user)return respond(res,401,{error:'Login necessário'});
   if(path==='/api/learning/progress'&&req.method==='GET'){
