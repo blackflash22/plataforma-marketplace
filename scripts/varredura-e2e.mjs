@@ -67,6 +67,32 @@ try{
  r=await call(prod,'GET','/api/courses/'+c1+'/structure');
  ok('estrutura do curso',r.status===200&&r.body.modules[0].lessons.length===2);
  ok('youtube_url persistido na aula',r.status===200&&r.body.modules[0].lessons.some(l=>l.id===lyt&&l.youtube_url==='https://www.youtube.com/watch?v=dQw4w9WgXcQ'));
+ // renomear / reordenar / excluir aulas e módulos
+ r=await call(prod,'PATCH','/api/lessons/'+lyt,{title:'Aula YouTube editada',youtube_url:'https://youtu.be/dQw4w9WgXcQ'});
+ ok('renomear aula + editar YouTube',r.status===200);
+ r=await call(prod,'PATCH','/api/lessons/'+lyt,{youtube_url:'https://vimeo.com/1'});
+ ok('edição com link inválido rejeitada',r.status===400);
+ r=await call(prod2,'PATCH','/api/lessons/'+lyt,{title:'invasao'});
+ ok('renomear aula alheia negado',r.status===403);
+ r=await call(prod,'GET','/api/courses/'+c1+'/structure');
+ const pos0=r.body.modules[0].lessons.map(l=>l.id);
+ await call(prod,'PATCH','/api/lessons/'+pos0[1],{position:r.body.modules[0].lessons[0].position});
+ await call(prod,'PATCH','/api/lessons/'+pos0[0],{position:r.body.modules[0].lessons[1].position});
+ r=await call(prod,'GET','/api/courses/'+c1+'/structure');
+ ok('reordenar aulas',r.body.modules[0].lessons[0].id===pos0[1]);
+ r=await call(prod,'PATCH','/api/modules/'+m1,{title:'Módulo Renomeado'});
+ ok('renomear módulo',r.status===200);
+ r=await call(prod,'DELETE','/api/lessons/'+lyt);
+ ok('excluir aula',r.status===200);
+ r=await call(prod2,'DELETE','/api/modules/'+m1);
+ ok('excluir módulo alheio negado',r.status===403);
+ r=await call(prod,'POST','/api/courses/'+c1+'/modules',{title:'Módulo descartável'});
+ const m2=r.body.id;
+ await call(prod,'POST','/api/modules/'+m2+'/lessons',{title:'Aula descartável'});
+ r=await call(prod,'DELETE','/api/modules/'+m2);
+ ok('excluir módulo (com aulas)',r.status===200);
+ r=await call(prod,'GET','/api/courses/'+c1+'/structure');
+ ok('módulo excluído some da estrutura',r.status===200&&r.body.modules.length===1&&r.body.modules[0].title==='Módulo Renomeado'&&r.body.modules[0].lessons.length===1);
  // vídeo servido com auth
  const rv=await fetch(base+'/api/lessons/'+l1+'/video',{headers:prod.h()});
  ok('vídeo servido ao dono',rv.status===200);
