@@ -1,0 +1,106 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preview • Personalização da marca</title>
+<style>
+@font-face{font-family:'Sora';src:url('/fonts/sora-var-latin.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'Sora';src:url('/fonts/sora-var-latin.woff2') format('woff2');font-weight:700}
+@font-face{font-family:'Inter';src:url('/fonts/inter-var-latin.woff2') format('woff2');font-weight:400}
+:root{--acc:#C6F24E}
+*{margin:0;box-sizing:border-box;font-family:'Inter',system-ui,sans-serif}
+body{background:#0B0D12;color:#E9ECF2;min-height:100vh}
+h1,h2,h3,h4{font-family:'Sora',sans-serif}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 42px;background:rgba(11,13,18,.9);border-bottom:1px solid rgba(255,255,255,.05)}
+.brand{font-family:'Sora';font-weight:700;font-size:19px;color:var(--acc);text-decoration:none}
+.brand span{color:#8B93A3;font-weight:400;font-size:13px;margin-left:6px}
+.user{display:flex;align-items:center;gap:10px;font-size:13px;color:#8B93A3}
+.avatar{width:32px;height:32px;border-radius:50%;background:#1D232E;display:grid;place-items:center;color:var(--acc);font-weight:700;font-family:'Sora'}
+.wrap{max-width:1240px;margin:0 auto;padding:26px 42px 60px}
+.grid{display:grid;grid-template-columns:1fr 460px;gap:26px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.panel{background:#12151D;border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:22px 24px;margin-bottom:20px}
+.panel h2{font-size:16px;margin-bottom:4px}
+.panel .sub{font-size:12.5px;color:#8B93A3;margin-bottom:16px}
+label{display:block;font-size:12px;color:#AEB6C6;margin:14px 0 6px;font-weight:600}
+input.txt,textarea{width:100%;background:#0D1117;border:1px solid rgba(255,255,255,.09);color:#E9ECF2;border-radius:10px;padding:11px 13px;font-size:13.5px;font-family:'Inter'}
+input.txt:focus,textarea:focus{outline:1px solid var(--acc)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.logo-row{display:flex;gap:16px;align-items:center}
+.logo-box{width:120px;height:120px;border-radius:16px;background:#0D1117;border:1.5px dashed rgba(255,255,255,.18);display:grid;place-items:center;color:#8B93A3;font-size:11px;text-align:center;cursor:pointer;overflow:hidden}
+.logo-box img{width:100%;height:100%;object-fit:contain}
+.logo-hint{font-size:12px;color:#78808F;line-height:1.5}
+.btn-acc{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#0B0D12;font-weight:700;font-family:'Sora';font-size:13px;padding:9px 16px;border-radius:10px;border:0;cursor:pointer}
+.swatches{display:flex;gap:10px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.sw{width:34px;height:34px;border-radius:10px;cursor:pointer;border:2px solid transparent}
+.sw.on{border-color:#fff}
+input[type=color]{width:44px;height:34px;border:0;background:none;cursor:pointer;padding:0}
+/* preview */
+.pv-top{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid rgba(255,255,255,.06);background:#0E1118;border-radius:16px 16px 0 0}
+.pv-brand{display:flex;align-items:center;gap:10px;font-family:'Sora';font-weight:700;font-size:15px;color:var(--acc)}
+.pv-brand img{height:26px}
+.pv-brand span{color:#8B93A3;font-weight:400;font-size:11px}
+.pv-body{background:#0B0D12;border:1px solid rgba(255,255,255,.06);border-top:0;border-radius:0 0 16px 16px;padding:18px 22px}
+.pv-hero{border-radius:12px;background:linear-gradient(135deg,#1d2531,#0e1118);padding:20px;display:flex;gap:14px;align-items:center}
+.pv-hero .t{flex:1}
+.pv-hero h3{font-size:15px;margin:3px 0 5px}
+.pv-hero p{font-size:11.5px;color:#AEB6C6}
+.pv-eyebrow{font-family:'Sora';font-size:9.5px;letter-spacing:.14em;color:var(--acc);font-weight:700}
+.pv-btn{display:inline-block;background:var(--acc);color:#0B0D12;font-weight:700;font-family:'Sora';font-size:11.5px;padding:8px 16px;border-radius:8px;margin-top:10px}
+.pv-cards{display:flex;gap:12px;margin-top:14px}
+.pv-card{flex:1;border-radius:10px;overflow:hidden;background:#151922;height:86px;position:relative}
+.pv-card .bar{position:absolute;left:10px;right:10px;bottom:10px;height:3.5px;border-radius:99px;background:rgba(255,255,255,.15)}
+.pv-card .bar i{display:block;height:100%;width:40%;background:var(--acc);border-radius:99px}
+.pv-foot{margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);font-size:11px;color:#78808F;display:flex;justify-content:space-between;align-items:center}
+.pv-foot .soc{display:flex;gap:8px}
+.pv-foot .soc span{width:22px;height:22px;border-radius:6px;background:#1B212C;display:grid;place-items:center;font-size:10px;color:var(--acc)}
+.email{background:#fff;color:#1a1a1a;border-radius:14px;overflow:hidden;margin-top:14px}
+.email .eh{background:var(--acc);padding:14px 20px;font-family:'Sora';font-weight:700;color:#0B0D12;display:flex;align-items:center;gap:8px}
+.email .eb{padding:18px 20px;font-size:12.5px;line-height:1.6}
+.email .ebtn{display:inline-block;background:var(--acc);color:#0B0D12;font-weight:700;padding:9px 18px;border-radius:8px;font-size:12px;margin-top:10px}
+.email .ef{padding:12px 20px;font-size:10.5px;color:#888;border-top:1px solid #eee}
+.save-row{position:sticky;bottom:0;padding:14px 0;background:linear-gradient(180deg,transparent,#0B0D12 40%)}
+.save{width:100%;background:var(--acc);color:#0B0D12;font-weight:700;font-family:'Sora';font-size:14px;padding:14px;border-radius:12px;border:0;cursor:pointer}
+</style></head><body>
+<header class="top"><a class="brand" href="#">◉ Plataforma<span>estúdio do produtor</span></a><div class="user">Andréia Macena <span class="avatar">A</span></div></header>
+<div class="wrap">
+<h1 style="font-size:22px;margin-bottom:4px">Minha marca</h1>
+<p style="font-size:13px;color:#8B93A3;margin-bottom:22px">Personalize como os alunos veem sua área de membros e os e-mails que recebem.</p>
+<div class="grid">
+<div>
+<div class="panel"><h2>Identidade</h2><p class="sub">Logo e nome exibidos no topo da área do aluno, nos e-mails e no checkout.</p>
+<div class="logo-row"><div class="logo-box" id="logo-box"><span>Enviar logo<br>PNG ou JPG<br>até 2 MB</span></div><div class="logo-hint">Aparece no topo da área do aluno, na tela de login e no cabeçalho dos e-mails.<br>Se não enviar, usamos o nome da empresa em texto.<br><br><button class="btn-acc" id="btn-favicon">Enviar favicon</button></div></div>
+<label>Nome da empresa / marca</label><input class="txt" value="Secando em Casa">
+<div class="row2"><div><label>CNPJ ou CPF</label><input class="txt" value="12.345.678/0001-90"></div><div><label>WhatsApp de suporte</label><input class="txt" value="+55 11 98765-4321"></div></div>
+<label>Endereço</label><input class="txt" value="Av. Paulista, 1000 · São Paulo, SP">
+<label>Texto do rodapé (opcional)</label><input class="txt" value="© 2026 Secando em Casa · Todos os direitos reservados">
+</div>
+<div class="panel"><h2>Redes sociais</h2><p class="sub">Aparecem como ícones no rodapé da área do aluno e dos e-mails.</p>
+<label>Instagram</label><input class="txt" value="@secandoemcasa">
+<label>YouTube</label><input class="txt" value="youtube.com/@secandoemcasa">
+<label>TikTok</label><input class="txt" value="@secandoemcasa">
+</div>
+<div class="panel"><h2>Cor da plataforma</h2><p class="sub">Cor de destaque aplicada em botões, barras de progresso e detalhes da área do aluno e dos e-mails.</p>
+<div class="swatches" id="swatches">
+<div class="sw on" style="background:#C6F24E" data-c="#C6F24E"></div>
+<div class="sw" style="background:#8B5CF6" data-c="#8B5CF6"></div>
+<div class="sw" style="background:#F43F5E" data-c="#F43F5E"></div>
+<div class="sw" style="background:#3B82F6" data-c="#3B82F6"></div>
+<div class="sw" style="background:#F59E0B" data-c="#F59E0B"></div>
+<div class="sw" style="background:#10B981" data-c="#10B981"></div>
+<input type="color" id="picker" value="#c6f24e" title="Cor personalizada">
+</div>
+</div>
+<div class="save-row"><button class="save">Salvar personalização</button></div>
+</div>
+<div>
+<div class="panel"><h2>Prévia ao vivo</h2><p class="sub">Como a área do aluno fica com sua marca.</p>
+<div class="pv-top"><div class="pv-brand"><img id="pv-logo" src="/kiwify-secando-capa.jpg" style="border-radius:6px" alt=""> Secando em Casa <span>área do aluno</span></div><span class="avatar">M</span></div>
+<div class="pv-body">
+<div class="pv-hero"><div class="t"><span class="pv-eyebrow">CONTINUE DE ONDE PAROU</span><h3>SECANDO E DEFININDO EM CASA — ANUAL</h3><p>Módulo COMECE AQUI · Aula 1</p><span class="pv-btn">▶ Continuar assistindo</span></div></div>
+<div class="pv-cards"><div class="pv-card" style="background:url('/kiwify-secando-anual.jpg') center/cover"><div class="bar"><i></i></div></div><div class="pv-card" style="background:url('/kiwify-secando-capa.jpg') center/cover"><div class="bar"><i></i></div></div></div>
+<div class="pv-foot"><span>© 2026 Secando em Casa</span><span class="soc"><span>ig</span><span>yt</span><span>tk</span><span>wa</span></span></div>
+</div>
+<p class="sub" style="margin:16px 0 8px">E os e-mails que o aluno recebe:</p>
+<div class="email"><div class="eh">Secando em Casa</div><div class="eb">Olá, Maria!<br>Você recebeu acesso ao curso <b>SECANDO E DEFININDO EM CASA — ANUAL</b>.<br><span class="ebtn">Acessar meu curso →</span></div><div class="ef">© 2026 Secando em Casa · Av. Paulista, 1000 · São Paulo, SP · Suporte: +55 11 98765-4321</div></div>
+</div>
+</div>
+</div>
+</div>
+<script src="/preview-whitelabel.js"></script></body></html>
