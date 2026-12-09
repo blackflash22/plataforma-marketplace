@@ -35,11 +35,16 @@ export function setupCourses(db,root,opts={}){
  db.exec('CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY,module_id TEXT NOT NULL REFERENCES course_modules(id),title TEXT NOT NULL,video_file TEXT,video_mime TEXT,position INTEGER NOT NULL DEFAULT 0)');
  db.exec('CREATE TABLE IF NOT EXISTS enrollments (course_id TEXT NOT NULL REFERENCES courses(id),user_id TEXT NOT NULL REFERENCES users(id),PRIMARY KEY(course_id,user_id))');
  try{db.exec('ALTER TABLE enrollments ADD COLUMN expires_at TEXT')}catch{}
+ try{db.exec('ALTER TABLE enrollments ADD COLUMN created_at TEXT')}catch{}
+ db.exec("UPDATE enrollments SET created_at=CURRENT_TIMESTAMP WHERE created_at IS NULL");
+ db.exec("CREATE TRIGGER IF NOT EXISTS enrollments_created_at AFTER INSERT ON enrollments WHEN NEW.created_at IS NULL BEGIN UPDATE enrollments SET created_at=CURRENT_TIMESTAMP WHERE rowid=NEW.rowid; END");
+ try{db.exec('ALTER TABLE course_modules ADD COLUMN unlock_days INTEGER NOT NULL DEFAULT 0')}catch{}
  try{db.exec("ALTER TABLE courses ADD COLUMN cover_url TEXT NOT NULL DEFAULT ''")}catch{}
  const ativa="(expires_at IS NULL OR expires_at>datetime('now'))";
  db.exec('INSERT OR IGNORE INTO enrollments(course_id,user_id) SELECT id,owner_id FROM courses');
  const owns=(courseId,userId)=>db.prepare('SELECT * FROM courses WHERE id=? AND owner_id=?').get(courseId,userId);
  const lesson=(lessonId)=>db.prepare('SELECT l.*,m.course_id,c.owner_id FROM lessons l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id WHERE l.id=?').get(lessonId);
+ const dripBloqueia=(l,userId)=>{if(l.owner_id===userId)return false;const dr=db.prepare('SELECT m.unlock_days dias,e.created_at base FROM course_modules m JOIN enrollments e ON e.course_id=m.course_id AND e.user_id=? WHERE m.id=?').get(userId,l.module_id);return !!(dr&&dr.dias>0&&dr.base&&db.prepare("SELECT datetime(?, '+'||?||' days')>datetime('now') bloq").get(dr.base,dr.dias).bloq)};
  async function handle(req,res,path,user){
   const method=req.method;
   if(path==='/api/courses'&&method==='GET'){if(!user)return reply(res,401,{error:'Login necessário'});return reply(res,200,{courses:db.prepare('SELECT c.*, (SELECT COUNT(*) FROM course_modules m WHERE m.course_id=c.id) modules FROM courses c WHERE c.owner_id=? ORDER BY c.created_at DESC').all(user.id),enrolled:db.prepare("SELECT c.id,c.title,c.description,c.cover_url,e.expires_at,(e.expires_at IS NOT NULL AND e.expires_at<=datetime('now')) AS expired FROM enrollments e JOIN courses c ON e.course_id=c.id WHERE e.user_id=?").all(user.id)})}
@@ -100,7 +105,7 @@ export function setupCourses(db,root,opts={}){
    return reply(res,200,{ok:true,notice:'Acesso de demonstração concedido manualmente; não representa venda'});
   }
   const parts=path.split('/').filter(Boolean);
-  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='modules'&&method==='POST'){const course=owns(parts[2],user.id);if(!course)return reply(res,403,{error:'Curso não encontrado ou sem permissão'});const b=await data(req),title=String(b.title||'').trim().slice(0,120);if(title.length<2)return reply(res,400,{error:'Título de módulo inválido'});const mid=id(),pos=db.prepare('SELECT COUNT(*) total FROM course_modules WHERE course_id=?').get(course.id).total;db.prepare('INSERT INTO course_modules VALUES(?,?,?,?)').run(mid,course.id,title,pos);return reply(res,201,{id:mid})}
+  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='modules'&&method==='POST'){const course=owns(parts[2],user.id);if(!course)return reply(res,403,{error:'Curso não encontrado ou sem permissão'});const b=await data(req),title=String(b.title||'').trim().slice(0,120);if(title.length<2)return reply(res,400,{error:'Título de módulo inválido'});const mid=id(),pos=db.prepare('SELECT COUNT(*) total FROM course_modules WHERE course_id=?').get(course.id).total;db.prepare('INSERT INTO course_modules(id,course_id,title,position) VALUES(?,?,?,?)').run(mid,course.id,title,pos);return reply(res,201,{id:mid})}
   if(parts[0]==='api'&&parts[1]==='modules'&&parts[2]&&parts[3]==='lessons'&&method==='POST'){const m=db.prepare('SELECT m.*,c.owner_id FROM course_modules m JOIN courses c ON c.id=m.course_id WHERE m.id=?').get(parts[2]);if(!m||m.owner_id!==user.id)return reply(res,403,{error:'Módulo não encontrado ou sem permissão'});const b=await data(req),title=String(b.title||'').trim().slice(0,120),yt=String(b.youtube_url||'').trim().slice(0,300);if(title.length<2)return reply(res,400,{error:'Título da aula inválido'});if(yt&&!/^https?:\/\/(www\.)?(youtube\.com\/|youtu\.be\/)/i.test(yt))return reply(res,400,{error:'Link do YouTube inválido (use youtube.com ou youtu.be)'});const lid=id(),pos=db.prepare('SELECT COUNT(*) total FROM lessons WHERE module_id=?').get(m.id).total;db.prepare('INSERT INTO lessons(id,module_id,title,position,youtube_url) VALUES(?,?,?,?,?)').run(lid,m.id,title,pos,yt||null);return reply(res,201,{id:lid})}
   const ytOk=u=>/^https?:\/\/(www\.)?(youtube\.com\/|youtu\.be\/)/i.test(u);
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&!parts[3]&&method==='PATCH'){
@@ -126,6 +131,7 @@ export function setupCourses(db,root,opts={}){
    if(title!==undefined&&title.length<2)return reply(res,400,{error:'Título de módulo inválido'});
    if(pos!==undefined&&(!Number.isInteger(pos)||pos<0||pos>10000))return reply(res,400,{error:'Posição inválida'});
    if(title!==undefined)db.prepare('UPDATE course_modules SET title=? WHERE id=?').run(title,m.id);
+   if(b.unlock_days!==undefined){const d=Number(b.unlock_days);if(!Number.isInteger(d)||d<0||d>3650)return reply(res,400,{error:'Liberação inválida (0 a 3650 dias)'});db.prepare('UPDATE course_modules SET unlock_days=? WHERE id=?').run(d,m.id)}
    if(pos!==undefined)db.prepare('UPDATE course_modules SET position=? WHERE id=?').run(pos,m.id);
    return reply(res,200,{ok:true});
   }
@@ -148,12 +154,18 @@ export function setupCourses(db,root,opts={}){
    }
    return reply(res,200,{ok:true});
   }
-  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='structure'&&method==='GET'){const c=db.prepare('SELECT * FROM courses WHERE id=?').get(parts[2]);if(!c)return reply(res,404,{error:'Curso não encontrado'});const access=c.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(c.id,user.id);if(!access)return reply(res,403,{error:'Seu acesso a este curso expirou ou ainda não foi liberado'});const modules=db.prepare('SELECT * FROM course_modules WHERE course_id=? ORDER BY position,id').all(c.id).map(m=>({...m,lessons:db.prepare('SELECT id,title,position,video_file IS NOT NULL AS has_video,attachment_file IS NOT NULL AS has_attachment,youtube_url,content_text,attachment_name FROM lessons WHERE module_id=? ORDER BY position,id').all(m.id)}));return reply(res,200,{course:c,modules,owner:c.owner_id===user.id})}
+  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='structure'&&method==='GET'){const c=db.prepare('SELECT * FROM courses WHERE id=?').get(parts[2]);if(!c)return reply(res,404,{error:'Curso não encontrado'});const dono=c.owner_id===user.id;const enr=dono?null:db.prepare('SELECT created_at FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(c.id,user.id);if(!dono&&!enr)return reply(res,403,{error:'Seu acesso a este curso expirou ou ainda não foi liberado'});
+  const modules=db.prepare('SELECT * FROM course_modules WHERE course_id=? ORDER BY position,id').all(c.id).map(m=>{
+   const dias=m.unlock_days||0;let locked=false,unlocks_at=null;
+   if(!dono&&dias>0&&enr&&enr.created_at){const u=db.prepare("SELECT datetime(?, '+'||?||' days') u").get(enr.created_at,dias).u;if(u>db.prepare("SELECT datetime('now') n").get().n){locked=true;unlocks_at=u}}
+   const lessons=db.prepare('SELECT id,title,position,video_file IS NOT NULL AS has_video,attachment_file IS NOT NULL AS has_attachment,youtube_url,content_text,attachment_name FROM lessons WHERE module_id=? ORDER BY position,id').all(m.id).map(l=>locked?{id:l.id,title:l.title,position:l.position,has_video:0,has_attachment:0,locked:true}:l);
+   return {...m,locked,unlocks_at,lessons}});
+  return reply(res,200,{course:c,modules,owner:dono})}
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='upload'&&method==='PUT'){
    const l=lesson(parts[2]);if(!l||l.owner_id!==user.id)return reply(res,403,{error:'Sem autorização para enviar vídeo'});const mime=(req.headers['content-type']||'').split(';')[0];if(!types[mime])return reply(res,415,{error:'Apenas MP4 e WebM'});const length=Number(req.headers['content-length']);if(!Number.isSafeInteger(length)||length<1||length>MAX)return reply(res,413,{error:'O vídeo deve ter entre 1 byte e 250 MB'});const filename=id()+types[mime],dest=join(storage,filename);const f=filtroUpload(mime,MAX,'Arquivo excede 250 MB');try{await pipeline(req,f.tr,createWriteStream(dest,{flags:'wx'}));if(f.st.seen!==length)throw Error('Tamanho divergente');const old=l.video_file;db.prepare('UPDATE lessons SET video_file=?,video_mime=? WHERE id=? AND module_id=?').run(filename,mime,l.id,l.module_id);if(old)try{unlinkSync(join(storage,old))}catch{};return reply(res,200,{ok:true,size:f.st.seen})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}
   }
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='video'&&method==='GET'){
-   const l=lesson(parts[2]);if(!l||!l.video_file)return reply(res,404,{error:'Vídeo não encontrado'});const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});let stat;try{stat=statSync(join(storage,l.video_file))}catch{return reply(res,404,{error:'Arquivo indisponível'})}
+   const l=lesson(parts[2]);if(!l||!l.video_file)return reply(res,404,{error:'Vídeo não encontrado'});const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});if(dripBloqueia(l,user.id))return reply(res,403,{error:'Esta aula ainda não foi liberada'});let stat;try{stat=statSync(join(storage,l.video_file))}catch{return reply(res,404,{error:'Arquivo indisponível'})}
    const size=stat.size,range=req.headers.range;let start=0,end=size-1,status=200;if(range){const match=/^bytes=(\d*)-(\d*)$/.exec(range);if(!match||(!match[1]&&!match[2])){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}if(!match[1]){const suffix=Number(match[2]);start=Math.max(0,size-suffix)}else{start=Number(match[1]);end=match[2]?Math.min(Number(match[2]),size-1):end}if(start>end||start>=size||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}status=206}
    res.writeHead(status,{'Content-Type':l.video_mime,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',...(status===206?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})});return createReadStream(join(storage,l.video_file),{start,end}).pipe(res);
   }
@@ -167,7 +179,7 @@ export function setupCourses(db,root,opts={}){
   }
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='anexo'&&method==='GET'){
    const l=lesson(parts[2]);if(!l||!l.attachment_file)return reply(res,404,{error:'Anexo não encontrado'});
-   const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});
+   const access=l.owner_id===user.id||!!db.prepare('SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(l.course_id,user.id);if(!access)return reply(res,403,{error:'Acesso não autorizado'});if(dripBloqueia(l,user.id))return reply(res,403,{error:'Esta aula ainda não foi liberada'});
    let stat;try{stat=statSync(join(anexos,l.attachment_file))}catch{return reply(res,404,{error:'Arquivo indisponível'})}
    const nome=(l.attachment_name||'anexo').replace(/["\r\n]/g,'_');
    res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':stat.size,'Content-Disposition':'attachment; filename="'+nome+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});return createReadStream(join(anexos,l.attachment_file)).pipe(res);

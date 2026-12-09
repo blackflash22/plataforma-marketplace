@@ -17,7 +17,7 @@ function render(){
  modules.forEach((m,mi)=>{
   html+='<div class="item">';
   if(owner){
-   html+='<div class="flex"><input class="md-ren" data-ren="mod:'+esc(m.id)+'" value="'+esc(m.title)+'" maxlength="120" style="flex:1"><button type="button" class="alt" data-save="mod:'+esc(m.id)+'">Salvar</button>'+(mi>0?moveBtn(m.id,-1,'mod'):'')+(mi<modules.length-1?moveBtn(m.id,1,'mod'):'')+delBtn(m.id,'mod')+'</div>';
+   html+='<div class="flex"><input class="md-ren" data-ren="mod:'+esc(m.id)+'" value="'+esc(m.title)+'" maxlength="120" style="flex:1"><input type="number" min="0" max="3650" class="md-drip" data-drip="'+esc(m.id)+'" value="'+(m.unlock_days||0)+'" title="Liberação gradual: dias após a matrícula para este módulo ficar disponível (0 = imediato)" style="width:92px"><button type="button" class="alt" data-save="mod:'+esc(m.id)+'">Salvar</button>'+(mi>0?moveBtn(m.id,-1,'mod'):'')+(mi<modules.length-1?moveBtn(m.id,1,'mod'):'')+delBtn(m.id,'mod')+'</div>';
   }else html+='<h3>'+esc(m.title)+'</h3>';
   if(owner)html+='<form data-module="'+esc(m.id)+'" class="flex" style="margin-top:10px"><input name="title" required minlength="2" placeholder="Nome da nova aula" style="flex:1"><input name="youtube_url" placeholder="Link do YouTube (opcional)" maxlength="300" style="flex:1"><button>Adicionar aula</button></form>';
   m.lessons.forEach((l,li)=>{
@@ -41,7 +41,7 @@ function render(){
  document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
   const [kind,id]=b.dataset.save.split(':'),inp=document.querySelector('[data-ren="'+kind+':'+id+'"]');
   try{
-   if(kind==='mod'){await call('/modules/'+id,'PATCH',{title:inp.value})}
+   if(kind==='mod'){const drip=document.querySelector('[data-drip="'+id+'"]');await call('/modules/'+id,'PATCH',{title:inp.value,unlock_days:drip?Number(drip.value||0):0})}
    else{const yt=document.getElementById('yt-'+id);await call('/lessons/'+id,'PATCH',{title:inp.value,youtube_url:yt?yt.value:undefined})}
    await openCourse(selected);alertMsg(kind==='mod'?'Módulo renomeado':'Aula salva');
   }catch(x){alertMsg(x.message,true)}

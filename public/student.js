@@ -114,7 +114,7 @@ async function openCourse(id){
   if(item&&item.expired){flash('Seu acesso a este curso expirou. Renove o plano para continuar assistindo.',true);return}
   if(!await termosGate(id))return;
   course=await api('/courses/'+encodeURIComponent(id)+'/structure');
-  lessons=course.modules.flatMap(m=>m.lessons.map(l=>({...l,moduleTitle:m.title})));
+  lessons=course.modules.flatMap(m=>m.lessons.map(l=>({...l,moduleTitle:m.title,locked:!!m.locked,unlocks_at:m.unlocks_at||null})));
   const r=await api('/learning/progress?course_id='+encodeURIComponent(id));
   progressById=new Map(r.progress.map(p=>[p.lesson_id,{position_seconds:p.position_seconds,completed:!!p.completed}]));
   selected=lessons.findIndex(x=>!done(x.id));if(selected<0)selected=0;
@@ -156,10 +156,11 @@ function drawOutline(){
   if(!items.length)return '';
   return '<div class="mod"><div class="mod-h"><h4>'+esc(title)+'</h4><span>'+items.length+(items.length>1?' aulas':' aula')+'</span></div><ul class="eps">'+items.map(l=>{
    const w=done(l.id),playing=selected===l.index,saved=progressById.get(l.id)?.position_seconds||0;
+   if(l.locked)return '<li class="ep locked" title="Este módulo ainda não foi liberado"><span class="num">🔒</span><span class="t">'+esc(l.title)+'</span><span class="dur">libera em '+(l.unlocks_at?new Date(l.unlocks_at.replace(' ','T')+'Z').toLocaleDateString('pt-BR'):'breve')+'</span></li>';
    return '<li class="ep'+(w?' watched':'')+(playing?' playing':'')+'" data-lesson="'+l.index+'"><span class="num">'+(w?'✓':l.index+1)+'</span><span class="t">'+esc(l.title)+'</span><span class="dur">'+(!w&&saved>0?'retomar '+fmt(saved):'')+'</span></li>';
   }).join('')+'</ul></div>';
  }).join('');
- document.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.lesson);if(n!==selected){leavingCurrentLesson();selected=n;drawLesson();comentarios()}});
+ document.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.lesson);if(lessons[n]&&lessons[n].locked){flash('Este módulo ainda não foi liberado para você.',true);return}if(n!==selected){leavingCurrentLesson();selected=n;drawLesson();comentarios()}});
 }
 function drawLesson(){
  if(!lessons.length){
@@ -170,6 +171,13 @@ function drawLesson(){
   progress();drawOutline();return
  }
  const l=lessons[selected];
+ if(l.locked){
+  $('#media').innerHTML='<div class="vempty"><span style="font-size:26px">🔒</span><p>Este módulo ainda não foi liberado. Ele fica disponível automaticamente na data indicada.</p></div>';
+  $('#stage-name').textContent=l.title;$('#stage-tag').textContent=(l.moduleTitle||'')+' · BLOQUEADO';
+  $('#material').innerHTML='<h3 style="font-size:15px">Material da aula</h3><p class="tiny2">Disponível quando o módulo for liberado.</p>';
+  $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;$('#mark-complete').disabled=true;
+  drawOutline();progress();return
+ }
  $('#stage-tag').textContent=(l.moduleTitle||'')+' · AULA '+(selected+1);
  $('#stage-name').textContent=l.title;
  const yt=(/(?:youtu\.be\/|v=)([\w-]{11})/.exec(l.youtube_url||'')||[])[1];
@@ -193,7 +201,7 @@ function drawLesson(){
   video.addEventListener('play',()=>telemetry(l.id,'play',video.currentTime));
   video.addEventListener('timeupdate',()=>{if(Date.now()-lastSaved>15000&&video.currentTime>0){lastSaved=Date.now();saveProgress(l.id,video.currentTime,done(l.id))}});
   video.addEventListener('pause',()=>{if(video.currentTime>0&&!video.ended){saveProgress(l.id,video.currentTime,done(l.id));telemetry(l.id,'pause',video.currentTime)}});
-  video.addEventListener('ended',async()=>{telemetry(l.id,'ended',video.duration||video.currentTime);await saveProgress(l.id,video.duration||video.currentTime,true,true);if(selected<lessons.length-1){selected++;drawLesson();comentarios()}else drawLesson()});
+  video.addEventListener('ended',async()=>{telemetry(l.id,'ended',video.duration||video.currentTime);await saveProgress(l.id,video.duration||video.currentTime,true,true);if(selected<lessons.length-1&&!lessons[selected+1].locked){selected++;drawLesson();comentarios()}else drawLesson()});
  }
  drawOutline();progress()
 }
