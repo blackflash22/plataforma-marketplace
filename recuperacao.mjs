@@ -5,7 +5,7 @@ import {randomBytes} from 'node:crypto';
 const uid=()=>randomBytes(12).toString('hex');
 const addCol=(db,t,c,def)=>{if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
 const ABANDONO_MS=30*60000;
-export function setupRecuperacao(db,{json,body,limit,dispatch}){
+export function setupRecuperacao(db,{json,body,limit,dispatch,mailer=null}){
  addCol(db,'products','recovery_agent','INTEGER NOT NULL DEFAULT 0');
  db.exec("CREATE TABLE IF NOT EXISTS checkout_sessions(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),buyer_name TEXT,buyer_email TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'iniciado',created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP)");
  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS checkout_sessions_prod_email ON checkout_sessions(product_id,buyer_email)');
@@ -20,7 +20,7 @@ export function setupRecuperacao(db,{json,body,limit,dispatch}){
   const email=db.prepare("INSERT INTO email_logs(id,product_id,order_id,recipient,kind,subject,body,language) VALUES(?,?,NULL,?,?,?,?,'pt-BR')");
   for(const s of velhas){
    marcAb.run(s.id);try{if(dispatch)dispatch(s.owner_id,s.product_id,'carrinho_abandonado',{buyer_email:s.buyer_email})}catch{}
-   if(s.recovery_agent){const r=log.run(uid(),s.id);if(r.changes){email.run(uid(),s.product_id,s.buyer_email,'recuperacao_carrinho','Aproveite: '+s.title+' ainda está te esperando','Olá'+(s.buyer_name?', '+s.buyer_name:'')+'! Notamos que você não concluiu a compra de "'+s.title+'". [SIMULAÇÃO] Nenhum e-mail real foi enviado.');marcRec.run(s.id)}}
+   if(s.recovery_agent){const r=log.run(uid(),s.id);if(r.changes){const assunto='Aproveite: '+s.title+' ainda está te esperando',base='Olá'+(s.buyer_name?', '+s.buyer_name:'')+'! Notamos que você não concluiu a compra de "'+s.title+'".',real=mailer&&mailer.configured,corpo=real?base:base+' [SIMULAÇÃO] Nenhum e-mail real foi enviado.';email.run(uid(),s.product_id,s.buyer_email,'recuperacao_carrinho',assunto,corpo);if(real)mailer.send({to:s.buyer_email,subject:assunto,text:corpo}).then(rr=>{if(!rr.ok)console.info('[e-mail] recuperacao para '+s.buyer_email+' falhou: '+rr.error)});marcRec.run(s.id)}}
   }
  }
  return {

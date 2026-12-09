@@ -2,7 +2,7 @@
 import {randomBytes} from 'node:crypto';
 const uid=()=>randomBytes(12).toString('hex');
 const addCol=(db,t,c,def)=>{if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
-export function setupCheckout(db){
+export function setupCheckout(db,{mailer=null}={}){
  addCol(db,'orders','offer_name','TEXT');addCol(db,'orders','billing','TEXT');addCol(db,'orders','coupon_code','TEXT');addCol(db,'orders','discount_cents','INTEGER NOT NULL DEFAULT 0');addCol(db,'orders','bump_cents','INTEGER NOT NULL DEFAULT 0');
  db.exec('CREATE TABLE IF NOT EXISTS product_bumps(product_id TEXT NOT NULL REFERENCES products(id),bump_product_id TEXT NOT NULL REFERENCES products(id),PRIMARY KEY(product_id,bump_product_id))');
  db.exec('CREATE TABLE IF NOT EXISTS email_logs(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),order_id TEXT REFERENCES orders(id),recipient TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,language TEXT NOT NULL DEFAULT "pt-BR",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
@@ -33,11 +33,16 @@ export function setupCheckout(db){
  const ASSUNTOS={'pt-BR':{confirmacao:'Compra confirmada: ',venda:'Nova venda: ',afiliado:'Comissão a caminho: '},'en-US':{confirmacao:'Purchase confirmed: ',venda:'New sale: ',afiliado:'Commission on the way: '},'es-ES':{confirmacao:'Compra confirmada: ',venda:'Nueva venta: ',afiliado:'Comisión en camino: '}};
  function registrarEmails({orderId,p,calc,buyerName,buyerEmail,producerEmail,affiliateEmail}){
   const lang=ASSUNTOS[p.email_language]?p.email_language:'pt-BR',a=ASSUNTOS[lang],valor=(calc.amount/100).toFixed(2).replace('.',',');
-  const corpo=txt=>txt+'\n\n[SIMULAÇÃO] Nenhum e-mail real foi enviado e nenhum pagamento foi processado.';
+  const real=mailer&&mailer.configured;
+  const corpo=txt=>real?txt:txt+'\n\n[SIMULAÇÃO] Nenhum e-mail real foi enviado e nenhum pagamento foi processado.';
   const ins=db.prepare('INSERT INTO email_logs(id,product_id,order_id,recipient,kind,subject,body,language) VALUES(?,?,?,?,?,?,?,?)');
-  ins.run(uid(),p.id,orderId,buyerEmail,'confirmacao_compra',a.confirmacao+p.title,corpo('Olá, '+buyerName+'! Seu pedido de "'+p.title+'" foi registrado no valor de R$ '+valor+'.'),lang);
-  if(producerEmail)ins.run(uid(),p.id,orderId,producerEmail,'aviso_venda',a.venda+p.title,corpo('Venda de "'+p.title+'" para '+buyerEmail+' no valor de R$ '+valor+(calc.code?' com cupom '+calc.code:'')+'.'),lang);
-  if(affiliateEmail)ins.run(uid(),p.id,orderId,affiliateEmail,'aviso_afiliado',a.afiliado+p.title,corpo('Uma venda de "'+p.title+'" saiu pelo seu link de afiliado.'),lang);
+  const fila=[[buyerEmail,'confirmacao_compra',a.confirmacao+p.title,corpo('Olá, '+buyerName+'! Seu pedido de "'+p.title+'" foi registrado no valor de R$ '+valor+'.')]];
+  if(producerEmail)fila.push([producerEmail,'aviso_venda',a.venda+p.title,corpo('Venda de "'+p.title+'" para '+buyerEmail+' no valor de R$ '+valor+(calc.code?' com cupom '+calc.code:'')+'.')]);
+  if(affiliateEmail)fila.push([affiliateEmail,'aviso_afiliado',a.afiliado+p.title,corpo('Uma venda de "'+p.title+'" saiu pelo seu link de afiliado.')]);
+  for(const[to,kind,subject,body]of fila){
+   ins.run(uid(),p.id,orderId,to,kind,subject,body,lang);
+   if(real)mailer.send({to,subject,text:body}).then(r=>{if(!r.ok)console.info('[e-mail] '+kind+' para '+to+' falhou: '+r.error)});
+  }
  }
  return {precificar,registrarAssinatura,registrarEmails};
 }
