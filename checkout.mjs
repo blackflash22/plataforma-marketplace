@@ -31,9 +31,11 @@ export function setupCheckout(db,{mailer=null}={}){
   db.prepare('INSERT INTO subscriptions(id,order_id,product_id,buyer_email,billing,amount_cents,status,next_charge_at) VALUES(?,?,?,?,?,?,?,?)').run(id,orderId,p.id,mail,calc.billing,calc.amount-calc.bump,'demo_ativa',new Date(Date.now()+dias*864e5).toISOString());return id;
  }
  const ASSUNTOS={'pt-BR':{confirmacao:'Compra confirmada: ',venda:'Nova venda: ',afiliado:'Comissão a caminho: '},'en-US':{confirmacao:'Purchase confirmed: ',venda:'New sale: ',afiliado:'Commission on the way: '},'es-ES':{confirmacao:'Compra confirmada: ',venda:'Nueva venta: ',afiliado:'Comisión en camino: '}};
- function registrarEmails({orderId,p,calc,buyerName,buyerEmail,producerEmail,affiliateEmail}){
+ function registrarEmails({orderId,p,calc,buyerName,buyerEmail,producerEmail,affiliateEmail,simular=false}){
   const lang=ASSUNTOS[p.email_language]?p.email_language:'pt-BR',a=ASSUNTOS[lang],valor=(calc.amount/100).toFixed(2).replace('.',',');
-  const real=mailer&&mailer.configured;
+  // Fluxos de demonstração (pedido demo, upsell simulado) NUNCA disparam e-mail real:
+  // o endereço do comprador é fornecido pelo cliente HTTP e poderia virar vetor de spam.
+  const real=!simular&&mailer&&mailer.configured;
   const corpo=txt=>real?txt:txt+'\n\n[SIMULAÇÃO] Nenhum e-mail real foi enviado e nenhum pagamento foi processado.';
   const ins=db.prepare('INSERT INTO email_logs(id,product_id,order_id,recipient,kind,subject,body,language) VALUES(?,?,?,?,?,?,?,?)');
   const fila=[[buyerEmail,'confirmacao_compra',a.confirmacao+p.title,corpo('Olá, '+buyerName+'! Seu pedido de "'+p.title+'" foi registrado no valor de R$ '+valor+'.')]];

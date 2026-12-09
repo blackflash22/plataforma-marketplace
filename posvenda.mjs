@@ -47,7 +47,7 @@ export function setupPosVenda(db,{json,body,registrarEmails,dispatch}){
    db.prepare("INSERT INTO orders(id,product_id,affiliate_id,buyer_name,buyer_email,amount_cents,platform_fee_cents,affiliate_fee_cents,producer_net_cents,status,parent_order_id,thankyou_key,offer_name) VALUES(?,?,?,?,?,?,?,?,?,'demo_approved',?,?,'Upsell 1 clique')").run(nid,up.id,null,o.buyer_name,o.buyer_email,amount,pf,0,amount-pf,o.id,uid());
    const pm=db.prepare('SELECT email FROM users WHERE id=?').get(o.owner_id);
    try{if(dispatch)dispatch(o.owner_id,up.id,'venda_upsell',{order_id:nid,parent_order_id:o.id,amount_cents:amount,buyer_email:o.buyer_email})}catch{}
-   try{registrarEmails({orderId:nid,p:up,calc:{amount,code:null},buyerName:o.buyer_name,buyerEmail:o.buyer_email,producerEmail:pm&&pm.email})}catch{}
+   try{registrarEmails({orderId:nid,p:up,calc:{amount,code:null},buyerName:o.buyer_name,buyerEmail:o.buyer_email,producerEmail:pm&&pm.email,simular:true})}catch{}
    return json(res,201,{id:nid,amount_cents:amount,notice:'SIMULAÇÃO: nenhum pagamento foi processado.'});
   }
   return json(res,404,{error:'Rota não encontrada'});

@@ -33,3 +33,17 @@ test('assinatura só para planos recorrentes',()=>{
  assert.ok(c.registrarAssinatura('ord1',p,'a@b.com',{billing:'mensal',amount:5990,bump:0}));
  assert.equal(db.prepare('SELECT status FROM subscriptions').get().status,'demo_ativa');
 });
+test('pedidos de demonstração nunca disparam e-mail real',async()=>{
+ const {db}=base();
+ let enviados=0;
+ const mailerFalso={configured:true,send:async()=>{enviados++;return{ok:true}}};
+ const c=setupCheckout(db,{mailer:mailerFalso});
+ db.prepare('INSERT INTO orders(id) VALUES(?)').run('ord2');
+ const p={id:'p1',title:'Produto X',email_language:'pt-BR'};
+ c.registrarEmails({orderId:'ord2',p,calc:{amount:4990,code:null},buyerName:'Zé',buyerEmail:'vitima@qualquer.com',producerEmail:'prod@x.com',simular:true});
+ await new Promise(r=>setTimeout(r,10));
+ assert.equal(enviados,0,'pedido demo não pode enviar e-mail real');
+ const corpos=db.prepare('SELECT kind,body FROM email_logs').all();
+ assert.ok(corpos.length>=2,'e-mails demo ficam apenas registrados no log');
+ assert.ok(corpos.every(x=>x.body.includes('SIMULAÇÃO')),'corpo marcado como simulação');
+});
