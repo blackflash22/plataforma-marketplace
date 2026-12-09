@@ -54,6 +54,15 @@ test('marca: salvar, validar cor, projeção pública e magic bytes',{timeout:20
   assert.equal(m.brand_name,'Minha Escola');
   assert.equal(m.accent_color,'#8B5CF6');
 
+  // Boas-vindas personalizavel: salva, volta no painel e na projecao publica, com teto de 2000.
+  const longo='x'.repeat(2500);
+  r=await fetch(base+'/api/painel/marca',{method:'POST',headers:{...H(base),Cookie:cookie},body:JSON.stringify({brand_name:'Minha Escola',cnpj_cpf:'12.345.678/0001-90',support_whatsapp:'+55 11 9 0000-0000',accent_color:'#8B5CF6',welcome_text:'Seja bem-vindo! <script>alert(1)</script>\nSegunda linha. '+longo})});
+  assert.equal(r.status,200,'salva boas-vindas');
+  r=await fetch(base+'/api/painel/marca',{headers:{Cookie:cookie}});
+  const m2=(await r.json()).marca;
+  assert.equal(m2.welcome_text.length,2000,'boas-vindas limitada a 2000 caracteres');
+  assert.ok(m2.welcome_text.startsWith('Seja bem-vindo!'),'texto preservado');
+
   // Logo: magic bytes reais passam; arquivo falso com nome .png falha.
   r=await fetch(base+'/api/painel/marca/logo',{method:'PUT',headers:{Cookie:cookie,'Content-Type':'image/png'},body:PNG});
   assert.equal(r.status,200,'logo com magic bytes válidos');
@@ -79,6 +88,7 @@ test('marca: salvar, validar cor, projeção pública e magic bytes',{timeout:20
   assert.equal(pub.support_whatsapp,'+55 11 9 0000-0000');
   assert.equal('user_id' in pub,false,'projeção não vaza user_id');
   assert.equal('cnpj_cpf' in pub,false,'projeção não vaza CNPJ/CPF');
+  assert.ok(pub.welcome_text.startsWith('Seja bem-vindo!'),'projeção expõe boas-vindas (destinada aos alunos)');
 
   // Curso inexistente não revela nada.
   r=await fetch(base+'/api/marca-curso?course=curso-inexistente');

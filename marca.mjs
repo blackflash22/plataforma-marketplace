@@ -14,11 +14,12 @@ const txt=(v,max)=>String(v||'').trim().slice(0,max)||null;
 
 export function setupMarca(db,{dir,json}){
  mkdirSync(dir,{recursive:true});
- db.exec("CREATE TABLE IF NOT EXISTS user_brand(user_id TEXT PRIMARY KEY REFERENCES users(id),brand_name TEXT,cnpj_cpf TEXT,support_whatsapp TEXT,address TEXT,footer_text TEXT,instagram TEXT,youtube TEXT,accent_color TEXT,logo_ext TEXT,favicon_ext TEXT,updated_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+ db.exec("CREATE TABLE IF NOT EXISTS user_brand(user_id TEXT PRIMARY KEY REFERENCES users(id),brand_name TEXT,cnpj_cpf TEXT,support_whatsapp TEXT,address TEXT,footer_text TEXT,instagram TEXT,youtube TEXT,accent_color TEXT,logo_ext TEXT,favicon_ext TEXT,welcome_text TEXT,updated_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+ try{db.exec('ALTER TABLE user_brand ADD COLUMN welcome_text TEXT')}catch{}
  const get=uid=>db.prepare('SELECT * FROM user_brand WHERE user_id=?').get(uid)||{};
  const publica=b=>b&&b.user_id?{
   brand_name:b.brand_name,accent_color:b.accent_color,footer_text:b.footer_text,
-  instagram:b.instagram,youtube:b.youtube,support_whatsapp:b.support_whatsapp,
+  instagram:b.instagram,youtube:b.youtube,support_whatsapp:b.support_whatsapp,welcome_text:b.welcome_text,
   logo_url:b.logo_ext?'/media/brand/'+b.user_id+'/logo'+b.logo_ext:null,
   favicon_url:b.favicon_ext?'/media/brand/'+b.user_id+'/favicon'+b.favicon_ext:null
  }:null;
@@ -49,8 +50,8 @@ export function setupMarca(db,{dir,json}){
    let b;try{let s='';for await(const c of req){s+=c;if(s.length>16000)throw 0}b=JSON.parse(s||'{}')}catch{return json(res,400,{error:'Requisição inválida'})}
    const cor=String(b.accent_color||'').trim();
    if(cor&&!COR.test(cor))return json(res,400,{error:'Cor de destaque deve ser hexadecimal (#RRGGBB)'});
-   db.prepare("INSERT INTO user_brand(user_id,brand_name,cnpj_cpf,support_whatsapp,address,footer_text,instagram,youtube,accent_color,updated_at) VALUES(?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(user_id) DO UPDATE SET brand_name=excluded.brand_name,cnpj_cpf=excluded.cnpj_cpf,support_whatsapp=excluded.support_whatsapp,address=excluded.address,footer_text=excluded.footer_text,instagram=excluded.instagram,youtube=excluded.youtube,accent_color=excluded.accent_color,updated_at=CURRENT_TIMESTAMP")
-    .run(me.id,txt(b.brand_name,80),txt(b.cnpj_cpf,20),txt(b.support_whatsapp,20),txt(b.address,200),txt(b.footer_text,200),txt(b.instagram,80),txt(b.youtube,200),cor||null);
+   db.prepare("INSERT INTO user_brand(user_id,brand_name,cnpj_cpf,support_whatsapp,address,footer_text,instagram,youtube,accent_color,welcome_text,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(user_id) DO UPDATE SET brand_name=excluded.brand_name,cnpj_cpf=excluded.cnpj_cpf,support_whatsapp=excluded.support_whatsapp,address=excluded.address,footer_text=excluded.footer_text,instagram=excluded.instagram,youtube=excluded.youtube,accent_color=excluded.accent_color,welcome_text=excluded.welcome_text,updated_at=CURRENT_TIMESTAMP")
+    .run(me.id,txt(b.brand_name,80),txt(b.cnpj_cpf,20),txt(b.support_whatsapp,20),txt(b.address,200),txt(b.footer_text,200),txt(b.instagram,80),txt(b.youtube,200),cor||null,txt(b.welcome_text,2000));
    return json(res,200,{ok:true,notice:'Marca atualizada.'});
   }
   if(m==='PUT'&&(parts[3]==='logo'||parts[3]==='favicon')){
@@ -72,5 +73,5 @@ export function setupMarca(db,{dir,json}){
 export const marcaPublica=(db,uid)=>{
  const b=db.prepare('SELECT * FROM user_brand WHERE user_id=?').get(uid);
  if(!b)return null;
- return {brand_name:b.brand_name,accent_color:b.accent_color,footer_text:b.footer_text,instagram:b.instagram,youtube:b.youtube,support_whatsapp:b.support_whatsapp,logo_url:b.logo_ext?'/media/brand/'+uid+'/logo'+b.logo_ext:null};
+ return {brand_name:b.brand_name,accent_color:b.accent_color,footer_text:b.footer_text,instagram:b.instagram,youtube:b.youtube,support_whatsapp:b.support_whatsapp,welcome_text:b.welcome_text,logo_url:b.logo_ext?'/media/brand/'+uid+'/logo'+b.logo_ext:null};
 };

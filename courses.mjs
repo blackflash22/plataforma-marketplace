@@ -75,7 +75,8 @@ export function setupCourses(db,root,opts={}){
    const embrulho=inner=>{
     const cab=marca&&marca.brand_name?'<div style="background:'+corMarca+';padding:14px 18px;border-radius:10px 10px 0 0;font-weight:700;font-family:sans-serif;color:#10130f;font-size:16px">'+(marca.logo_url?'<img src="'+base+marca.logo_url+'" alt="" style="height:26px;vertical-align:-6px;margin-right:8px">':'')+escHtml(marca.brand_name)+'</div>':'';
     const rod=marca&&(marca.footer_text||marca.support_whatsapp)?'<p style="color:#666;font-size:12px;border-top:1px solid #eee;padding-top:10px;margin-top:18px">'+escHtml(marca.footer_text||'')+(marca.footer_text&&marca.support_whatsapp?' · ':'')+(marca.support_whatsapp?'Suporte: '+escHtml(marca.support_whatsapp):'')+'</p>':'';
-    return cab+'<div style="padding:18px 4px;font-family:sans-serif">'+inner.split('#b8e62e').join(corMarca)+rod+'</div>';
+    const bv=marca&&marca.welcome_text?'<p style="background:#f6f6f2;border-left:3px solid '+corMarca+';padding:12px 14px;border-radius:0 8px 8px 0;font-size:14px;line-height:1.6">'+escHtml(marca.welcome_text).replace(/\n/g,'<br>')+'</p>':'';
+    return cab+'<div style="padding:18px 4px;font-family:sans-serif">'+bv+inner.split('#b8e62e').join(corMarca)+rod+'</div>';
    };
    let aviso;
    if(created){

@@ -18,6 +18,8 @@ function preview(){
  if($('#f-yt').value.trim())soc.push('yt');
  if($('#f-zap').value.trim())soc.push('wa');
  $('#pv-soc').innerHTML=soc.map(s=>'<span>'+s+'</span>').join('');
+ const bv=$('#f-boasvindas').value.trim(),bvBox=$('#pv-bv');
+ if(bv){bvBox.style.display='block';$('#pv-bv-nome').textContent=nome;$('#pv-bv-txt').textContent=bv}else bvBox.style.display='none';
 }
 function desenhaLogo(){const b=$('#logo-box');b.innerHTML=logoUrl?'<img src="'+esc(logoUrl)+'" alt="">':'<span>Enviar logo<br>PNG ou JPG<br>até 2 MB</span>';$('#pv-logo').innerHTML=logoUrl?'<img src="'+esc(logoUrl)+'" alt="">':'';preview();}
 async function carrega(){
@@ -28,7 +30,7 @@ async function carrega(){
  const m=j&&j.marca;
  if(!m){desenhaLogo();return}
  $('#f-nome').value=m.brand_name||'';$('#f-cnpj').value=m.cnpj_cpf||'';$('#f-zap').value=m.support_whatsapp||'';
- $('#f-end').value=m.address||'';$('#f-rodape').value=m.footer_text||'';$('#f-ig').value=m.instagram||'';$('#f-yt').value=m.youtube||'';
+ $('#f-end').value=m.address||'';$('#f-rodape').value=m.footer_text||'';$('#f-ig').value=m.instagram||'';$('#f-yt').value=m.youtube||'';$('#f-boasvindas').value=m.welcome_text||'';
  aplicaCor(m.accent_color||'#C6F24E');
  logoUrl=m.logo_url||null;
  $('#favicon-estado').textContent=m.favicon_url?'✓ favicon enviado':'';
@@ -43,7 +45,7 @@ async function enviaArquivo(input,rota){
 }
 async function salvar(){
  const b=$('#btn-salvar');b.disabled=true;
- const corpo={brand_name:$('#f-nome').value.trim(),cnpj_cpf:$('#f-cnpj').value.trim(),support_whatsapp:$('#f-zap').value.trim(),address:$('#f-end').value.trim(),footer_text:$('#f-rodape').value.trim(),instagram:$('#f-ig').value.trim(),youtube:$('#f-yt').value.trim(),accent_color:cor};
+ const corpo={brand_name:$('#f-nome').value.trim(),cnpj_cpf:$('#f-cnpj').value.trim(),support_whatsapp:$('#f-zap').value.trim(),address:$('#f-end').value.trim(),footer_text:$('#f-rodape').value.trim(),instagram:$('#f-ig').value.trim(),youtube:$('#f-yt').value.trim(),accent_color:cor,welcome_text:$('#f-boasvindas').value.trim()};
  try{
   const r=await fetch('/api/painel/marca',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corpo)});
   const j=await r.json().catch(()=>({}));
@@ -55,7 +57,7 @@ async function salvar(){
 function msg(t,ok){const m=$('#msg');m.textContent=t||'';m.className='msg '+(ok?'ok':'erro');}
 $('#swatches').addEventListener('click',e=>{const s=e.target.closest('.sw');if(s)aplicaCor(s.dataset.c)});
 $('#picker').addEventListener('input',e=>aplicaCor(e.target.value));
-document.querySelectorAll('input.txt').forEach(i=>i.addEventListener('input',preview));
+document.querySelectorAll('input.txt,textarea').forEach(i=>i.addEventListener('input',preview));
 $('#btn-salvar').addEventListener('click',salvar);
 $('#logo-box').addEventListener('click',()=>$('#arq-logo').click());
 $('#arq-logo').addEventListener('change',async e=>{const j=await enviaArquivo(e.target,'/api/painel/marca/logo');if(j&&j.url){logoUrl=j.url;desenhaLogo();msg('Logo atualizada.',true)}});

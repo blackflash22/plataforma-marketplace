@@ -78,6 +78,22 @@ function rodapeMarca(){
  const rod=(m.footer_text||contato)?'<div>'+esc(m.footer_text||'')+(m.footer_text&&contato?' · ':'')+contato+'</div>':'';
  return (rod||soc)?'<footer style="margin:34px 0 10px;color:#8B93A3;font-size:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center">'+rod+(soc?'<div style="display:flex;gap:10px">'+soc+'</div>':'')+'</footer>':'';
 }
+// Boas-vindas do produtor: cartao da marca na primeira abertura do curso (por aluno).
+function mostraBoasVindas(courseId){
+ const m=marcaCurso;if(!m||!m.welcome_text)return;
+ let chave='wl-'+courseId;
+ try{if(localStorage.getItem(chave))return}catch{}
+ const ov=document.createElement('div');
+ ov.style.cssText='position:fixed;inset:0;background:rgba(5,7,10,.78);display:grid;place-items:center;z-index:60;padding:20px';
+ const texto=esc(m.welcome_text).replace(/\n/g,'<br>');
+ ov.innerHTML='<div style="max-width:460px;width:100%;background:#12151D;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:28px 26px;text-align:center">'
+ +(m.logo_url?'<img src="'+esc(m.logo_url)+'" alt="" style="height:44px;border-radius:10px;margin-bottom:14px">':'')
+ +'<div style="font-family:Sora,sans-serif;font-weight:700;font-size:20px;color:var(--acc,#C6F24E);margin-bottom:10px">'+esc(m.brand_name||'Boas-vindas!')+'</div>'
+ +'<p style="color:#C9D0DE;font-size:14px;line-height:1.65;margin-bottom:20px;text-align:left">'+texto+'</p>'
+ +'<button id="wl-ok" style="background:var(--acc,#C6F24E);color:#0B0D12;font-weight:700;font-family:Sora,sans-serif;font-size:14px;padding:12px 30px;border-radius:10px;border:0;cursor:pointer">Começar</button></div>';
+ document.body.appendChild(ov);
+ ov.querySelector('#wl-ok').onclick=()=>{try{localStorage.setItem(chave,'1')}catch{};ov.remove()};
+}
 async function termosGate(id){
  const info=await api('/membros/curso/'+encodeURIComponent(id));membroInfo=info;
  if(info.termos&&!info.aceito){
@@ -101,7 +117,7 @@ async function openCourse(id){
   const r=await api('/learning/progress?course_id='+encodeURIComponent(id));
   progressById=new Map(r.progress.map(p=>[p.lesson_id,{position_seconds:p.position_seconds,completed:!!p.completed}]));
   selected=lessons.findIndex(x=>!done(x.id));if(selected<0)selected=0;
-  renderCourse();drawLesson();comentarios();window.scrollTo({top:0,behavior:'smooth'});
+  renderCourse();drawLesson();comentarios();mostraBoasVindas(id);window.scrollTo({top:0,behavior:'smooth'});
  }catch(e){flash(e.message,true)}
 }
 function renderCourse(){

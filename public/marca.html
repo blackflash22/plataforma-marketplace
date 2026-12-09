@@ -75,6 +75,7 @@ input[type=color]{width:44px;height:34px;border:0;background:none;cursor:pointer
 <div class="row2"><div><label>CNPJ ou CPF</label><input class="txt" id="f-cnpj" maxlength="20" placeholder="00.000.000/0000-00"></div><div><label>WhatsApp de suporte</label><input class="txt" id="f-zap" maxlength="20" placeholder="+55 11 9 0000-0000"></div></div>
 <label>Endereço</label><input class="txt" id="f-end" maxlength="200" placeholder="Rua, número · Cidade, UF">
 <label>Texto do rodapé (opcional)</label><input class="txt" id="f-rodape" maxlength="200" placeholder="Ex.: © 2026 Sua Empresa · Todos os direitos reservados">
+<label>Mensagem de boas-vindas (opcional)</label><textarea class="txt" id="f-boasvindas" rows="4" maxlength="2000" placeholder="Texto que o aluno vê ao abrir seu curso pela primeira vez. Também entra no e-mail de convite."></textarea>
 </div>
 <div class="panel"><h2>Redes sociais</h2><p class="sub">Aparecem como ícones no rodapé da área do aluno.</p>
 <label>Instagram</label><input class="txt" id="f-ig" maxlength="200" placeholder="https://instagram.com/suamarca">
@@ -97,6 +98,7 @@ input[type=color]{width:44px;height:34px;border:0;background:none;cursor:pointer
 <div class="panel"><h2>Prévia ao vivo</h2><p class="sub">Como a área do aluno fica com a sua marca.</p>
 <div class="pv-top"><div class="pv-brand" id="pv-brand"><span id="pv-logo"></span><b id="pv-nome">Sua marca</b> <span>área do aluno</span></div><span class="avatar">A</span></div>
 <div class="pv-body">
+<div id="pv-bv" style="display:none;background:#151A24;border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:14px 16px;margin-bottom:14px"><div id="pv-bv-nome" style="font-family:'Sora';font-weight:700;font-size:13px;color:var(--acc);margin-bottom:6px"></div><p id="pv-bv-txt" style="font-size:11.5px;color:#C9D0DE;line-height:1.55"></p></div>
 <span class="pv-eyebrow">CONTINUE DE ONDE PAROU</span>
 <div class="pv-hero"><h3>Nome do seu curso</h3><p>Módulo 1 · Aula 1</p><span class="pv-btn">▶ Continuar assistindo</span></div>
 <div class="pv-foot"><span id="pv-rodape"></span><span class="soc" id="pv-soc"></span></div>
