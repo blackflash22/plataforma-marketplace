@@ -43,7 +43,7 @@ function renderLibrary(){
  if(pick){
   const {c,p}=pick,cov=coverFor(c.title);
   const where=p.next?('Módulo '+esc(p.next.moduleTitle||'')+' · '+esc(p.next.title)+(p.nextPos>0?' · você parou em '+fmt(p.nextPos):'')):'Curso concluído — revise quando quiser';
-  html+='<section class="hero"><div class="hero-bg" style="'+(cov?"--img:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"></div><div class="hero-in">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CONTINUE DE ONDE PAROU</span><h1>'+esc(c.title)+'</h1><p>'+where+'</p><button class="btn-play" id="hero-play">▶ Continuar assistindo</button></div></div></section>';
+  html+='<section class="hero"><div class="hero-bg" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"></div><div class="hero-in">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CONTINUE DE ONDE PAROU</span><h1>'+esc(c.title)+'</h1><p>'+where+'</p><button class="btn-play" id="hero-play">▶ Continuar assistindo</button></div></div></section>';
  }
  html+='<h2 class="row-t">Meus cursos <small>'+enrolled.length+(enrolled.length===1?' curso':' cursos')+'</small></h2>';
  if(!enrolled.length)html+='<div class="panel empty"><h3>Nenhum curso liberado</h3><p>Se você recebeu um convite, confirme que entrou com a mesma conta do convite. O acesso é liberado pelo produtor.</p></div>';
