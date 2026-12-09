@@ -95,7 +95,7 @@ function bind(){
 }
 async function showCheckout(){
  const params=new URLSearchParams(location.search),slug=params.get('checkout'),ref=params.get('ref')||'';
- try{checkout=(await api('/checkout/'+encodeURIComponent(slug)+(ref?'?ref='+encodeURIComponent(ref):''))).product}
+ try{const _ck=await api('/checkout/'+encodeURIComponent(slug)+(ref?'?ref='+encodeURIComponent(ref):''));checkout=_ck.product;checkout.pixels=_ck.pixels||[]}
  catch(e){el.innerHTML='<div class="auth"><h2>Produto não encontrado</h2><p>'+esc(e.message)+'</p><a href="/">Voltar ao painel</a></div>';return}
  const preOffer=params.get('offer')||'';
  const selOffer=(checkout.offers||[]).find(o=>o.id===preOffer)||(checkout.offers||[])[0]||null;
