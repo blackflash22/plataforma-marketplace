@@ -157,6 +157,19 @@ try{
  r=await call(buyer,'GET','/api/checkout/'+slug);
  ok('checkout público',r.status===200&&r.body.product.components.garantia_dias===7);
  ok('checkout traz ofertas e bump',r.body.product.offers.length===1&&r.body.product.bumps.length===1);
+ // pausar produto: some do catálogo e do checkout
+ r=await call(prod,'POST','/api/painel/produtos/'+p1+'/visibilidade',{hidden:true});
+ ok('pausar produto',r.status===200&&r.body.hidden===true);
+ r=await call(buyer,'GET','/api/checkout/'+slug);
+ ok('checkout de produto pausado fecha',r.status===404);
+ r=await call(buyer,'GET','/api/catalog');
+ ok('produto pausado some da vitrine',r.status===200&&!r.body.products.some(p=>p.id===p1));
+ r=await call(prod2,'POST','/api/painel/produtos/'+p1+'/visibilidade',{hidden:false});
+ ok('visibilidade de produto alheio negada',r.status===403);
+ r=await call(prod,'POST','/api/painel/produtos/'+p1+'/visibilidade',{hidden:false});
+ ok('retomar produto',r.status===200);
+ r=await call(buyer,'GET','/api/checkout/'+slug);
+ ok('checkout reaberto após retomar',r.status===200);
  // sessão de checkout (recuperação)
  r=await call(buyer,'POST','/api/checkout-session',{product_id:p1,buyer_email:'comp@teste.com'});
  ok('sessão de checkout (recuperação)',r.status===201||r.status===200,JSON.stringify(r.body).slice(0,60));
