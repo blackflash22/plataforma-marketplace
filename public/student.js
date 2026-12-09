@@ -145,7 +145,7 @@ function progress(){
  const b=$('#prog-pct');if(b)b.textContent=pct+'%';
  const t=$('#evol-txt');if(t)t.textContent=fin+' de '+total+' aulas concluídas';
  let bn=$('#evol-banner');
- if(pct===100&&total>0){if(!bn){bn=document.createElement('div');bn.id='evol-banner';bn.className='concluido-banner';bn.textContent='🎉 Parabéns! Você concluiu este curso.';t&&t.insertAdjacentElement('afterend',bn)}}
+ if(pct===100&&total>0){if(!bn){bn=document.createElement('div');bn.id='evol-banner';bn.className='concluido-banner';bn.innerHTML='🎉 Parabéns! Você concluiu este curso. <a href="/api/membros/curso/'+esc(course.course.id)+'/certificado.pdf" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline;font-weight:800">Baixar certificado (PDF)</a>';t&&t.insertAdjacentElement('afterend',bn)}}
  else if(bn)bn.remove();
 }
 function drawOutline(){
