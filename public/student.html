@@ -1,1 +1,102 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meus cursos • Plataforma</title><link rel="stylesheet" href="/style.css"></head><body><div class="student-shell"><header class="student-header"><a href="/" class="student-brand">◉ Plataforma <span>· Aprender</span></a><div class="flex"><a href="/help.html">Ajuda</a><a href="/">Voltar ao painel ↗</a></div></header><main class="student-main"><div id="student-flash"></div><section id="termos" class="panel" hidden><h2>Termos de uso do curso</h2><p id="termos-texto" style="white-space:pre-wrap"></p><button class="btn" id="aceitar-termos">Li e aceito os termos</button></section><div class="student-hero"><div><span class="eyebrow">ÁREA DO ALUNO</span><h1>Continue aprendendo</h1><p>Todos os seus cursos organizados em um só lugar.</p></div><span class="student-cap">◉ Meus conteúdos</span></div><section id="library" class="panel"><div class="panel-title"><h2>Minha biblioteca</h2><input id="course-search" placeholder="⌕ Buscar curso..." style="max-width:300px"></div><div id="courses"></div></section><section id="viewer" class="student-viewer" hidden><div class="student-viewer-top"><div><button class="subtle" id="back-library">← Minha biblioteca</button><h2 id="course-title"></h2><p id="course-desc"></p></div><span id="course-progress" class="count-tag"></span></div><div class="learning-grid"><div class="lesson-stage" style="position:relative"><div id="media"></div><div id="wm" hidden style="position:absolute;top:10px;right:10px;color:rgba(255,255,255,.45);font-size:12px;pointer-events:none;z-index:5"></div><div class="lesson-footer"><div><span class="eyebrow">AULA ATUAL</span><h2 id="lesson-title"></h2></div><div class="flex"><button class="alt" id="prev-lesson">← Anterior</button><button id="next-lesson">Próxima →</button></div></div><div class="panel"><h3>Minha evolução neste dispositivo</h3><div class="progress-track"><div id="progress-fill"></div></div><p class="tiny">Progresso salvo somente neste navegador; não sincronizado entre aparelhos.</p><button class="alt" id="mark-complete">✓ Marcar como concluída</button></div><div class="panel" id="comentarios"></div></div><aside class="panel lesson-outline"><h3>Conteúdo do curso</h3><input id="lesson-search" placeholder="⌕ Encontrar aula"><div id="outline"></div></aside></div></section></main></div><script type="module" src="/student.js"></script></body></html>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meus cursos • Plataforma</title>
+<style>
+@font-face{font-family:'Sora';src:url('/fonts/sora-var-latin.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'Sora';src:url('/fonts/sora-var-latin.woff2') format('woff2');font-weight:700}
+@font-face{font-family:'Inter';src:url('/fonts/inter-var-latin.woff2') format('woff2');font-weight:400}
+*{margin:0;box-sizing:border-box;font-family:'Inter',system-ui,sans-serif}
+body{background:#0B0D12;color:#E9ECF2;min-height:100vh}
+h1,h2,h3,h4,.sora{font-family:'Sora',sans-serif}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 42px;position:sticky;top:0;background:rgba(11,13,18,.9);backdrop-filter:blur(10px);z-index:10;border-bottom:1px solid rgba(255,255,255,.05)}
+.brand{font-family:'Sora';font-weight:700;font-size:19px;color:#C6F24E;text-decoration:none}
+.brand span{color:#8B93A3;font-weight:400;font-size:13px;margin-left:6px}
+.top-right{display:flex;align-items:center;gap:18px;font-size:13px;color:#8B93A3}
+.top-right a{color:#8B93A3;text-decoration:none}
+.top-right a:hover{color:#E9ECF2}
+.user{display:flex;align-items:center;gap:10px}
+.avatar{width:32px;height:32px;border-radius:50%;background:#1D232E;display:grid;place-items:center;color:#C6F24E;font-weight:700;font-family:'Sora'}
+.wrap{max-width:1240px;margin:0 auto;padding:0 42px 60px}
+.flash{margin:18px 0 0;padding:12px 16px;border-radius:10px;font-size:13px;display:none}
+.flash.good{display:block;background:rgba(198,242,78,.12);color:#C6F24E;border:1px solid rgba(198,242,78,.3)}
+.flash.bad{display:block;background:rgba(255,90,90,.12);color:#ff9c9c;border:1px solid rgba(255,90,90,.3)}
+.hero{position:relative;border-radius:0 0 22px 22px;overflow:hidden;margin:0 -42px 34px;padding:64px 42px 40px;min-height:300px;display:flex;align-items:flex-end}
+.hero-bg{position:absolute;inset:0;background-position:center 20%;background-size:cover;filter:blur(6px) brightness(.5);transform:scale(1.06)}
+.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,13,18,.25),#0B0D12 96%)}
+.hero-in{position:relative;z-index:2;display:flex;gap:28px;align-items:flex-end;width:100%}
+.hero img{width:210px;aspect-ratio:16/10;object-fit:cover;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.hero h1{font-size:32px;line-height:1.15;margin:6px 0 10px}
+.eyebrow{font-family:'Sora';font-size:11px;letter-spacing:.14em;color:#C6F24E;font-weight:700}
+.hero p{color:#B9C0CE;font-size:14px;max-width:560px}
+.btn-play{display:inline-flex;align-items:center;gap:9px;background:#C6F24E;color:#0B0D12;font-weight:700;font-family:'Sora';font-size:14px;padding:12px 26px;border-radius:10px;border:0;margin-top:18px;cursor:pointer}
+.btn-play:disabled{opacity:.45;cursor:default}
+.btn-alt{background:#1B212C;color:#E9ECF2;border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:10px 16px;font-size:13px;cursor:pointer;font-family:'Sora'}
+.btn-alt:hover{border-color:rgba(198,242,78,.4)}
+.btn-alt:disabled{opacity:.4;cursor:default}
+.row-t{font-family:'Sora';font-size:18px;margin:34px 0 16px;display:flex;align-items:baseline;gap:12px}
+.row-t small{color:#8B93A3;font-size:12px;font-family:'Inter'}
+.rail{display:grid;grid-auto-flow:column;grid-auto-columns:300px;gap:18px;overflow-x:auto;padding-bottom:8px}
+.card{border-radius:14px;overflow:hidden;background:#151922;position:relative;cursor:pointer;transition:transform .18s}
+.card:hover{transform:scale(1.035)}
+.card .thumb{aspect-ratio:16/9;background-size:cover;background-position:center 22%;position:relative}
+.card .thumb::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(13,15,20,.92))}
+.card .meta{position:absolute;left:14px;right:14px;bottom:12px;z-index:2}
+.card h3{font-size:15px;line-height:1.25}
+.card .sub{font-size:12px;color:#AEB6C6;margin-top:3px}
+.pbar{height:4px;border-radius:99px;background:rgba(255,255,255,.14);margin-top:9px;overflow:hidden}
+.pbar i{display:block;height:100%;background:#C6F24E;border-radius:99px}
+.resume{position:absolute;top:10px;right:10px;background:rgba(11,13,18,.72);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.12);color:#fff;font-size:11px;padding:5px 10px;border-radius:99px;z-index:2}
+.backrow{margin-top:26px}
+button.subtle{background:none;border:0;color:#8B93A3;cursor:pointer;font-size:13px;font-family:'Sora';padding:0}
+button.subtle:hover{color:#C6F24E}
+.course-head{display:flex;align-items:flex-end;gap:26px;margin:18px 0 8px}
+.course-head img{width:230px;aspect-ratio:16/10;object-fit:cover;border-radius:14px}
+.stage{background:#000;border-radius:18px;overflow:hidden;position:relative;aspect-ratio:16/8.2;margin-top:22px;border:1px solid rgba(255,255,255,.07)}
+#media{position:absolute;inset:0}
+#media iframe,#media video{width:100%;height:100%;border:0;background:#000;display:block}
+.stage .lesson-tag{position:absolute;left:22px;top:18px;font-size:12px;color:#C6F24E;font-family:'Sora';letter-spacing:.12em;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.8);z-index:3}
+.stage .lesson-name{position:absolute;left:22px;bottom:18px;font-family:'Sora';font-size:20px;font-weight:700;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.8);z-index:3}
+#wm{position:absolute;top:10px;right:12px;color:rgba(255,255,255,.45);font-size:12px;pointer-events:none;z-index:5}
+.vempty{display:grid;place-items:center;height:100%;color:#78808F;font-size:14px;text-align:center;gap:6px}
+.layout{display:grid;grid-template-columns:1fr 400px;gap:26px;margin-top:26px}
+@media(max-width:980px){.layout{grid-template-columns:1fr}.hero-in{flex-direction:column;align-items:flex-start}.rail{grid-auto-columns:260px}.wrap{padding:0 20px 40px}.hero{margin:0 -20px 26px;padding:48px 20px 32px}.top{padding:14px 20px}}
+.panel{background:#12151D;border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:20px 22px}
+.mod{margin-top:6px}
+.mod-h{display:flex;justify-content:space-between;align-items:center;padding:15px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
+.mod-h h4{font-family:'Sora';font-size:14px;letter-spacing:.04em}
+.mod-h span{color:#8B93A3;font-size:12px}
+.eps{list-style:none;padding:0}
+.ep{display:flex;align-items:center;gap:14px;padding:11px 6px;border-radius:10px;cursor:pointer}
+.ep:hover{background:rgba(255,255,255,.045)}
+.ep .num{width:30px;height:30px;border-radius:9px;background:#1B212C;display:grid;place-items:center;font-size:12px;color:#AEB6C6;font-family:'Sora';flex:none}
+.ep.watched .num{background:rgba(198,242,78,.16);color:#C6F24E}
+.ep .t{flex:1;font-size:13.5px}
+.ep .dur{color:#78808F;font-size:12px}
+.ep.playing{background:rgba(198,242,78,.08);outline:1px solid rgba(198,242,78,.35)}
+.ep.playing .num{background:#C6F24E;color:#0B0D12}
+.prog-big{display:flex;align-items:center;gap:14px;margin-top:14px;max-width:420px}
+.prog-big .pbar{flex:1;margin:0;height:6px}
+.prog-big b{font-family:'Sora';color:#C6F24E;font-size:14px}
+input.dark{width:100%;background:#0D1117;border:1px solid rgba(255,255,255,.09);color:#E9ECF2;border-radius:10px;padding:10px 12px;font-size:13px;margin:10px 0;font-family:'Inter'}
+input.dark:focus{outline:1px solid rgba(198,242,78,.45)}
+.tiny2{font-size:12.5px;color:#8B93A3;margin-top:8px;line-height:1.5}
+.lesson-text{font-size:13px;color:#C9D0DC;margin-top:10px;line-height:1.6;white-space:pre-wrap}
+.anexo{display:inline-flex;align-items:center;gap:8px;background:#1B212C;color:#E9ECF2;padding:10px 14px;border-radius:10px;font-size:13px;text-decoration:none;margin-top:12px;border:1px solid rgba(255,255,255,.07)}
+.anexo:hover{border-color:rgba(198,242,78,.4);color:#C6F24E}
+.evol .btnrow{display:flex;gap:10px;margin-top:12px}
+.comentario{font-size:13px;color:#C9D0DC;margin:10px 0;line-height:1.5}
+.comentario strong{color:#fff}
+.comentario .data{color:#78808F;font-size:11.5px}
+.f-comentario{display:flex;gap:8px;margin-top:14px}
+.f-comentario input{flex:1;margin:0}
+.f-comentario button{background:#C6F24E;color:#0B0D12;font-weight:700;font-family:'Sora';font-size:13px;padding:10px 16px;border-radius:10px;border:0;cursor:pointer}
+.empty{padding:50px;text-align:center;color:#8B93A3}
+.empty h3{color:#E9ECF2;margin-bottom:8px}
+#termos{margin-top:26px}
+#termos p{white-space:pre-wrap;color:#C9D0DC;font-size:14px;line-height:1.6;margin:12px 0 18px}
+</style></head><body>
+<header class="top"><a class="brand" href="/student.html">◉ Plataforma<span>área do aluno</span></a><div class="top-right"><a href="/help.html">Ajuda</a><div class="user"><span id="user-name"></span><span class="avatar" id="user-avatar"></span></div></div></header>
+<div class="wrap">
+<div id="student-flash"></div>
+<section id="termos" class="panel" hidden><h2>Termos de uso do curso</h2><p id="termos-texto"></p><button class="btn-play" id="aceitar-termos" style="margin:0">Li e aceito os termos</button></section>
+<div id="view"></div>
+</div>
+<script type="module" src="/student.js"></script></body></html>
