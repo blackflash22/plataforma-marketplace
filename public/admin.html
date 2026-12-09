@@ -1,0 +1,48 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administração • Plataforma</title>
+<style>
+@font-face{font-family:'Sora';src:url('/fonts/sora-var-latin.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'Sora';src:url('/fonts/sora-var-latin.woff2') format('woff2');font-weight:700}
+@font-face{font-family:'Inter';src:url('/fonts/inter-var-latin.woff2') format('woff2');font-weight:400}
+*{margin:0;box-sizing:border-box;font-family:'Inter',system-ui,sans-serif}
+body{background:#0B0D12;color:#E9ECF2;min-height:100vh}
+h1,h2,h3{font-family:'Sora',sans-serif}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 42px;background:rgba(11,13,18,.9);border-bottom:1px solid rgba(255,255,255,.05)}
+.brand{font-family:'Sora';font-weight:700;font-size:19px;color:#C6F24E;text-decoration:none}
+.brand span{color:#8B93A3;font-weight:400;font-size:13px;margin-left:6px}
+.top-right{display:flex;align-items:center;gap:18px;font-size:13px;color:#8B93A3}
+.top-right a{color:#8B93A3;text-decoration:none}
+.top-right a:hover{color:#E9ECF2}
+.avatar{width:32px;height:32px;border-radius:50%;background:#1D232E;display:grid;place-items:center;color:#C6F24E;font-weight:700;font-family:'Sora'}
+.wrap{max-width:1240px;margin:0 auto;padding:26px 42px 60px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:20px 0 26px}
+.stat{background:#12151D;border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:16px 18px}
+.stat small{color:#8B93A3;font-size:11.5px;display:block;margin-bottom:6px}
+.stat b{font-family:'Sora';font-size:22px;color:#C6F24E}
+.panel{background:#12151D;border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:20px 22px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:#8B93A3;font-size:11px;letter-spacing:.08em;padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.08);font-family:'Sora'}
+td{padding:12px 8px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font-size:10.5px;padding:3px 9px;border-radius:99px;font-weight:700;font-family:'Sora'}
+.tag.admin{background:rgba(198,242,78,.14);color:#C6F24E}
+.tag.ativo{background:rgba(59,130,246,.14);color:#7fb0ff}
+.tag.suspenso{background:rgba(244,63,94,.14);color:#ff8ca3}
+button.acao{background:#1B212C;color:#E9ECF2;border:1px solid rgba(255,255,255,.09);border-radius:8px;padding:7px 13px;font-size:12px;cursor:pointer;font-family:'Sora'}
+button.acao:hover{border-color:rgba(198,242,78,.4)}
+button.acao.danger:hover{border-color:rgba(244,63,94,.5);color:#ff8ca3}
+button.acao:disabled{opacity:.35;cursor:default}
+.flash{margin:14px 0 0;padding:12px 16px;border-radius:10px;font-size:13px;display:none}
+.flash.good{display:block;background:rgba(198,242,78,.12);color:#C6F24E;border:1px solid rgba(198,242,78,.3)}
+.flash.bad{display:block;background:rgba(255,90,90,.12);color:#ff9c9c;border:1px solid rgba(255,90,90,.3)}
+.num{text-align:right}
+@media(max-width:760px){.wrap{padding:16px 14px 40px}.top{padding:14px 16px}.num{text-align:left}table{display:block;overflow-x:auto}}
+</style></head><body>
+<header class="top"><a class="brand" href="/">◉ Plataforma<span>administração</span></a><div class="top-right"><a href="/">← Painel</a><span class="avatar" id="avatar"></span></div></header>
+<div class="wrap">
+<h1 style="font-size:22px">Visão geral da plataforma</h1>
+<p style="font-size:13px;color:#8B93A3;margin-top:4px">Todos os produtores, alunos e vendas em um só lugar.</p>
+<div class="cards" id="cards"></div>
+<div class="panel"><h2 style="font-size:16px;margin-bottom:10px">Contas</h2><div style="overflow-x:auto"><table><thead><tr><th>CONTA</th><th>E-MAIL</th><th class="num">PRODUTOS</th><th class="num">CURSOS</th><th class="num">ALUNOS</th><th class="num">PEDIDOS</th><th class="num">VENDAS</th><th>STATUS</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div id="flash" class="flash"></div>
+</div>
+<script type="module" src="/admin.js"></script></body></html>

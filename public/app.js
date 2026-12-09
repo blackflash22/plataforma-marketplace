@@ -52,6 +52,7 @@ function render(){
  const today=new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'});
  el.innerHTML='<div class="layout"><aside class="side"><div class="brand">◉ <span>Plataforma</span></div><div class="side-group">GERENCIAMENTO</div><nav>'+
  nav.map((n,i)=>(i===5||i===10?'<div class="side-group">'+(i===5?'EXPLORAR':'CONFIGURAÇÕES')+'</div>':'')+'<button class="nav '+(tab===n[0]?'active':'')+'" data-tab="'+n[0]+'"><span class="nav-ico">'+n[1]+'</span>'+n[2]+'</button>').join('')+
+ (me.is_admin?'<div class="side-group">ADMIN</div><a class="nav" href="/admin.html" style="text-decoration:none;display:flex"><span class="nav-ico">★</span>Administração</a>':'')+
  '</nav><div class="side-foot"><span class="user-avatar">'+esc(me.name.slice(0,1).toUpperCase())+'</span><div><strong>'+esc(me.name)+'</strong><small>'+esc(me.email)+'</small></div></div></aside><main class="main"><header class="top"><div><div class="breadcrumb">Painel / '+curr[2]+'</div><h1>'+curr[2]+'</h1><p class="top-sub">'+today+'</p></div><div class="top-actions"><button class="alt" id="logout">Sair</button></div></header><section id="content">'+views[tab]()+'</section><p id="flash"></p></main></div>';
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;search='';salesFilter='all';render()});
  document.querySelector('#logout').onclick=async()=>{await api('/logout','POST');me=null;auth()};
