@@ -21,7 +21,7 @@ async function saveProgress(lessonId,seconds,completed,showError=false){
 }
 let membroInfo=null,userEmail='';
 async function termosGate(id){
- if(!userEmail){try{const me=await api('/me');if(me.user.must_change_password){location.href='/';return}userEmail=me.user.email||''}catch{}}
+ if(!userEmail){try{const me=await api('/me');if(me.user.must_change_password){location.href='/?next='+encodeURIComponent('/student.html'+location.search);return}userEmail=me.user.email||''}catch{}}
  const info=await api('/membros/curso/'+encodeURIComponent(id));membroInfo=info;
  if(info.termos&&!info.aceito){
   $('#library').hidden=true;$('#viewer').hidden=true;$('#termos').hidden=false;
@@ -93,7 +93,7 @@ async function markComplete(){
  const completed=!done(l.id);
  await saveProgress(l.id,time,completed,true);$('#mark-complete').textContent=completed?'↶ Marcar como não concluída':'✓ Marcar como concluída';
 }
-async function start(){try{enrolled=(await api('/courses')).enrolled;renderLibrary()}catch(e){flash('Entre pelo painel para acessar seus cursos. '+e.message,true);$('#courses').innerHTML='<div class="empty"><a class="btn" href="/">Entrar no painel</a></div>'}}
+async function start(){try{enrolled=(await api('/courses')).enrolled;renderLibrary()}catch(e){location.href='/?next='+encodeURIComponent('/student.html'+location.search)}}
 $('#course-search').oninput=renderLibrary;
 $('#back-library').onclick=()=>{leavingCurrentLesson();$('#viewer').hidden=true;$('#library').hidden=false;$('#library').scrollIntoView({behavior:'smooth'})};
 $('#lesson-search').oninput=drawOutline;

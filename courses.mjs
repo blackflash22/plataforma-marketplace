@@ -49,15 +49,15 @@ export function setupCourses(db,root,opts={}){
    }
    db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(c.id,student.id);
    db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(c.id,student.id,'producer_invite',user.id);
-   const host=(process.env.TRUST_PROXY&&req.headers['x-forwarded-host'])||req.headers.host,base='https://'+host;
+   const host=(process.env.TRUST_PROXY&&req.headers['x-forwarded-host'])||req.headers.host,base='https://'+host,link=base+'/student.html?course='+encodeURIComponent(c.id);
    let aviso;
    if(created){
-    const html='<p>Olá, '+escHtml(student.name)+'!</p><p>Você recebeu acesso ao curso <strong>'+escHtml(c.title)+'</strong>.</p><p>Seus dados de acesso:</p><p>Login: <strong>'+escHtml(mail)+'</strong><br>Senha temporária: <strong>'+temp+'</strong></p><p>No primeiro acesso, a plataforma vai pedir para você criar uma nova senha.</p><p>Portal do aluno: <a href="'+base+'/student.html">'+base+'/student.html</a></p>';
+    const html='<p>Olá, '+escHtml(student.name)+'!</p><p>Você recebeu acesso ao curso <strong>'+escHtml(c.title)+'</strong>.</p><p>Seus dados de acesso:</p><p>Login: <strong>'+escHtml(mail)+'</strong><br>Senha temporária: <strong>'+temp+'</strong></p><p>No primeiro acesso, a plataforma vai pedir para você criar uma nova senha.</p><p><a href="'+link+'" style="display:inline-block;background:#b8e62e;color:#10130f;font-weight:700;padding:12px 22px;border-radius:8px;text-decoration:none">Acessar meu curso →</a></p><p style="color:#666;font-size:13px">Se o botão não abrir, copie este endereço: '+link+'</p>';
     if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Seu acesso ao curso '+c.title,html}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
-    aviso='Conta criada para '+mail+' e matrícula liberada. '+(opts.mailer?.configured?'O aluno recebeu por e-mail o login, a senha temporária e o link do portal do aluno.':'Serviço de e-mail indisponível: peça ao aluno para usar "Esqueci minha senha" na página de login.');
+    aviso='Conta criada para '+mail+' e matrícula liberada. '+(opts.mailer?.configured?'O aluno recebeu por e-mail o login, a senha temporária e o link direto do curso.':'Serviço de e-mail indisponível: peça ao aluno para usar "Esqueci minha senha" na página de login.');
    }else{
-    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Você recebeu acesso ao curso '+c.title,html:'<p>Olá, '+escHtml(student.name)+'!</p><p>Você recebeu acesso ao curso <strong>'+escHtml(c.title)+'</strong>.</p><p>Entre com sua conta no portal do aluno: <a href="'+base+'/student.html">'+base+'/student.html</a></p>'}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
-    aviso='Acesso liberado para '+mail+' (a conta já existia). '+(opts.mailer?.configured?'Aviso enviado por e-mail com o link do portal do aluno.':'Serviço de e-mail indisponível: avise o aluno diretamente.');
+    if(opts.mailer?.configured)opts.mailer.send({to:mail,subject:'Você recebeu acesso ao curso '+c.title,html:'<p>Olá, '+escHtml(student.name)+'!</p><p>Você recebeu acesso ao curso <strong>'+escHtml(c.title)+'</strong>.</p><p>Entre com sua conta e o curso abre direto na sua área do aluno:</p><p><a href="'+link+'" style="display:inline-block;background:#b8e62e;color:#10130f;font-weight:700;padding:12px 22px;border-radius:8px;text-decoration:none">Acessar meu curso →</a></p><p style="color:#666;font-size:13px">Se o botão não abrir, copie este endereço: '+link+'</p>'}).then(r=>{if(!r.ok)console.info('[convite] envio falhou para '+mail+': '+r.error)});
+    aviso='Acesso liberado para '+mail+' (a conta já existia). '+(opts.mailer?.configured?'Aviso enviado por e-mail com o link direto do curso.':'Serviço de e-mail indisponível: avise o aluno diretamente.');
    }
    return reply(res,200,{ok:true,created,notice:aviso});
   }

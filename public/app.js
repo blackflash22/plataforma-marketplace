@@ -22,6 +22,7 @@ async function api(path,method='GET',payload){
  const data=await res.json();if(!res.ok)throw Error(data.error||'Falha na operação');return data
 }
 const flash=(message,error=false)=>{const f=document.querySelector('#flash');if(f){f.className=error?'flash bad':'flash good';f.textContent=message}else alert(message)};
+const nextDest=(()=>{const n=new URLSearchParams(location.search).get('next');return n&&n.startsWith('/')&&!n.startsWith('//')?n:null})();
 async function refresh(){
  const r=await Promise.all([api('/catalog'),api('/products'),api('/affiliate-links'),api('/orders'),api('/dashboard'),api('/courses')]);
  [catalog,products,links,orders,dashboard]=[r[0].products,r[1].products,r[2].links,r[3].orders,r[4]];
@@ -29,9 +30,10 @@ async function refresh(){
 }
 function auth(){
  el.innerHTML='<div class="login-page"><div class="login-intro"><div class="brand">◉ <span>Plataforma</span></div><span class="eyebrow">SEU NEGÓCIO DIGITAL EM UM SÓ LUGAR</span><h1>Venda conhecimento.<br>Cuide dos seus alunos.</h1><p>Produtos, afiliados, cursos e vendas organizados em um só painel.</p><div class="login-feature">✓ Criação de produtos e cursos</div><div class="login-feature">✓ Área exclusiva para alunos</div><div class="login-feature">✓ Acompanhamento transparente dos pedidos</div><p style="margin-top:18px"><a href="/vitrine.html" style="color:#5bd5a3;font-weight:700">Ver a vitrine de cursos →</a></p></div><div class="login-side"><div class="panel login-card"><span class="eyebrow">BOAS-VINDAS</span><h2>Entrar na plataforma</h2><p>Utilize sua conta para gerenciar produtos ou acessar seus cursos.</p><form id="auth"><label>Nome (apenas para nova conta)</label><input name="name" autocomplete="name" placeholder="Nome completo"><label>E-mail</label><input name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required><label>Senha</label><input name="password" type="password" autocomplete="current-password" minlength="10" placeholder="Sua senha" required><button class="wide">Entrar ou criar conta</button><p class="tiny">Já tem conta? Deixe o nome em branco. Para se cadastrar, preencha seu nome.</p><p><a href="/reset.html">Esqueci minha senha</a></p></form><p id="flash"></p></div></div></div>';
+ if(nextDest&&nextDest.startsWith('/student')){const h=el.querySelector('.login-intro h1'),p=el.querySelector('.login-intro p'),eye=el.querySelector('.login-intro .eyebrow');if(eye)eye.textContent='ÁREA DO ALUNO';if(h)h.innerHTML='Seus cursos<br>te esperam.';if(p)p.textContent='Entre com a conta que recebeu o convite para assistir às suas aulas.'}
  document.querySelector('#auth').onsubmit=async e=>{
   e.preventDefault();const b=Object.fromEntries(new FormData(e.target));
-  try{if(b.name.trim())me=(await api('/register','POST',b)).user;else me=(await api('/login','POST',b)).user;if(me.must_change_password){forceChange();return}await refresh();render()}
+  try{if(b.name.trim())me=(await api('/register','POST',b)).user;else me=(await api('/login','POST',b)).user;if(me.must_change_password){forceChange();return}if(nextDest){location.href=nextDest;return}await refresh();render()}
   catch(err){flash(err.message,true)}
  };
 }
@@ -39,7 +41,7 @@ function forceChange(){
  el.innerHTML='<div class="login-page"><div class="login-intro"><div class="brand">◉ <span>Plataforma</span></div><span class="eyebrow">PRIMEIRO ACESSO</span><h1>Crie sua senha definitiva.</h1><p>Por segurança, troque a senha temporária recebida por e-mail antes de continuar.</p></div><div class="login-side"><div class="panel login-card"><span class="eyebrow">NOVA SENHA</span><h2>Defina sua nova senha</h2><form id="force-change"><label>Nova senha (12 caracteres ou mais)</label><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" placeholder="Sua nova senha" required><button class="wide">Salvar e entrar</button></form><p id="flash"></p><p class="tiny"><a href="#" id="force-logout">Sair e entrar depois</a></p></div></div></div>';
  document.querySelector('#force-change').onsubmit=async e=>{
   e.preventDefault();
-  try{await api('/auth/change-password','POST',{password:new FormData(e.target).get('password')});me.must_change_password=0;await refresh();render()}
+  try{await api('/auth/change-password','POST',{password:new FormData(e.target).get('password')});me.must_change_password=0;if(nextDest){location.href=nextDest;return}await refresh();render()}
   catch(err){flash(err.message,true)}
  };
  document.querySelector('#force-logout').onclick=async e=>{e.preventDefault();await api('/logout','POST');me=null;auth()};
