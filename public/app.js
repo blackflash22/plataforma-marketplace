@@ -90,7 +90,7 @@ function bind(){
  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;search='';render()});
  const s=document.querySelector('#search');if(s)s.oninput=()=>{search=s.value;renderFiltered()};
  const sf=document.querySelector('#sales-filter');if(sf){sf.value=salesFilter;sf.onchange=()=>{salesFilter=sf.value;renderFiltered()}};
- const revoke=document.querySelector('#revoke-sessions');if(revoke)revoke.onclick=async()=>{if(!confirm('Encerrar todas as sessões conectadas?'))return;try{await api('/auth/revoke-sessions','POST');me=null;auth()}catch(e){flash(e.message,true)}};
+ const revoke=document.querySelector('#revoke-sessions');if(revoke)revoke.onclick=async()=>{if(!revoke.dataset.arm){revoke.dataset.arm='1';revoke.textContent='Confirmar: encerrar todas as sessões';revoke.style.color='#b00020';return}try{await api('/auth/revoke-sessions','POST');me=null;auth()}catch(e){flash(e.message,true)}};
  const f=document.querySelector('#productForm');if(f)f.onsubmit=async e=>{e.preventDefault();try{await api('/products','POST',Object.fromEntries(new FormData(f)));await refresh();render();flash('Produto cadastrado com sucesso.')}catch(x){flash(x.message,true)}};
  renderFiltered();
 }
