@@ -72,9 +72,9 @@ button.subtle:hover{color:var(--acc-txt)}
 .stage{background:#000;border-radius:18px;overflow:hidden;position:relative;aspect-ratio:16/8.2;margin-top:22px;border:1px solid rgba(255,255,255,.07)}
 #media{position:absolute;inset:0}
 #media iframe,#media video{width:100%;height:100%;border:0;background:#000;display:block}
-.stage .lesson-tag{position:absolute;left:22px;top:18px;font-size:12px;color:var(--acc,#C6F24E);font-family:'Sora';letter-spacing:.12em;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.8);z-index:3}
-.stage .lesson-name{position:absolute;left:22px;bottom:18px;font-family:'Sora';font-size:20px;font-weight:700;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.8);z-index:3}
-#wm{position:absolute;top:10px;right:12px;color:rgba(255,255,255,.45);font-size:12px;pointer-events:none;z-index:5}
+.stage .lesson-tag{position:absolute;left:22px;top:18px;font-size:12px;color:var(--acc,#C6F24E);font-family:'Sora';letter-spacing:.12em;pointer-events:none;z-index:3;background:rgba(11,13,18,.55);padding:6px 10px;border-radius:10px;backdrop-filter:blur(6px)}
+.stage .lesson-name{position:absolute;left:22px;bottom:58px;font-family:'Sora';font-size:20px;font-weight:700;pointer-events:none;z-index:3;background:rgba(11,13,18,.55);padding:6px 12px;border-radius:10px;backdrop-filter:blur(6px);text-shadow:0 2px 12px rgba(0,0,0,.8)}
+#wm{position:absolute;top:14px;right:16px;color:rgba(255,255,255,.85);font-size:12px;pointer-events:none;z-index:5;background:rgba(11,13,18,.55);padding:5px 9px;border-radius:10px;backdrop-filter:blur(6px)}
 .vempty{display:grid;place-items:center;height:100%;color:var(--sf-texto3);font-size:14px;text-align:center;gap:6px}
 .layout{display:grid;grid-template-columns:1fr 400px;gap:26px;margin-top:26px}
 @media(max-width:980px){.layout{grid-template-columns:1fr}.hero-in{flex-direction:column;align-items:flex-start}.rail{grid-auto-columns:260px}.wrap{padding:0 20px 40px}.hero{margin:0 -20px 26px;padding:48px 20px 32px}.top{padding:14px 20px}}
