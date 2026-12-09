@@ -10,7 +10,7 @@ function mk(){
  INSERT INTO users VALUES('dono','Dono','d@x.com'),('outro','Outro','o@x.com'),('al1','Al1','a1@x.com'),('al2','Al2','a2@x.com');
  CREATE TABLE products(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,title TEXT NOT NULL);
  INSERT INTO products VALUES('p1','dono','Prod 1'),('p9','outro','Prod 9');
- CREATE TABLE orders(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),buyer_name TEXT NOT NULL,buyer_email TEXT NOT NULL,amount_cents INTEGER NOT NULL,platform_fee_cents INTEGER NOT NULL,affiliate_fee_cents INTEGER NOT NULL,producer_net_cents INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE orders(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),buyer_name TEXT NOT NULL,buyer_email TEXT NOT NULL,amount_cents INTEGER NOT NULL,platform_fee_cents INTEGER NOT NULL,affiliate_fee_cents INTEGER NOT NULL,producer_net_cents INTEGER NOT NULL,bump_cents INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
  CREATE TABLE courses(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,title TEXT NOT NULL);
  INSERT INTO courses VALUES('c1','dono','Curso A'),('c2','dono','Curso B'),('c9','outro','Curso Z');
  CREATE TABLE course_modules(id TEXT PRIMARY KEY,course_id TEXT NOT NULL,title TEXT NOT NULL,position INTEGER NOT NULL DEFAULT 0);
@@ -29,10 +29,10 @@ const diasAtras=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,19).rep
 test('overview: agrega vendas, matrículas, ativos e top cursos só do dono; compara com período anterior',()=>{
  const db=mk();
  // pedidos: 2 nos últimos 30d (R$ 100 + R$ 200), 1 no período anterior (R$ 50); 1 pedido de outro dono
- db.prepare("INSERT INTO orders VALUES('o1','p1','C','c@x.com',10000,800,0,9200,'demo_approved',?)").run(diasAtras(3));
- db.prepare("INSERT INTO orders VALUES('o2','p1','C','c@x.com',20000,1600,0,18400,'demo_approved',?)").run(diasAtras(10));
- db.prepare("INSERT INTO orders VALUES('o3','p1','C','c@x.com',5000,400,0,4600,'demo_approved',?)").run(diasAtras(40));
- db.prepare("INSERT INTO orders VALUES('o9','p9','C','c@x.com',99900,0,0,99900,'demo_approved',?)").run(diasAtras(1));
+ db.prepare("INSERT INTO orders VALUES('o1','p1','C','c@x.com',10000,800,0,9200,1500,'demo_approved',?)").run(diasAtras(3));
+ db.prepare("INSERT INTO orders VALUES('o2','p1','C','c@x.com',20000,1600,0,18400,0,'demo_approved',?)").run(diasAtras(10));
+ db.prepare("INSERT INTO orders VALUES('o3','p1','C','c@x.com',5000,400,0,4600,0,'demo_approved',?)").run(diasAtras(40));
+ db.prepare("INSERT INTO orders VALUES('o9','p9','C','c@x.com',99900,0,0,99900,0,'demo_approved',?)").run(diasAtras(1));
  // matrículas: 2 recentes (uma hoje), 1 antiga, 1 do outro dono; matrícula do próprio dono não conta
  db.prepare("INSERT INTO enrollments VALUES('c1','al1',?)").run(agora());
  db.prepare("INSERT INTO enrollments VALUES('c1','al2',?)").run(diasAtras(5));
@@ -54,6 +54,9 @@ test('overview: agrega vendas, matrículas, ativos e top cursos só do dono; com
  assert.equal(c.pedidos_var_pct,100,'(2-1)/1');
  assert.equal(c.matriculas_30d,2,'matrícula do próprio dono e de outro curso não contam');
  assert.equal(c.ativos_7d,2);
+ assert.equal(r.data.bumps.receita_30d_cents,1500);
+ assert.equal(r.data.bumps.pedidos_com_bump_30d,1);
+ assert.equal(r.data.bumps.adesao_pct,50,'1 de 2 pedidos com bump');
  assert.equal(r.data.serie.length,30);
  const hoje=r.data.serie[r.data.serie.length-1];
  assert.equal(hoje.matriculas,1);
