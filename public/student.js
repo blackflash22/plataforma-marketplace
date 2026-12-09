@@ -19,8 +19,23 @@ async function saveProgress(lessonId,seconds,completed,showError=false){
   progressById.set(lessonId,{position_seconds:pos,completed});progress();drawOutline();
  }catch(e){if(showError)flash('Não foi possível sincronizar seu progresso: '+e.message,true)}
 }
+let membroInfo=null,userEmail='';
+async function termosGate(id){
+ if(!userEmail){try{const me=await api('/me');userEmail=me.user.email||''}catch{}}
+ const info=await api('/membros/curso/'+encodeURIComponent(id));membroInfo=info;
+ if(info.termos&&!info.aceito){
+  $('#library').hidden=true;$('#viewer').hidden=true;$('#termos').hidden=false;
+  $('#termos-texto').textContent=info.termos;
+  $('#aceitar-termos').onclick=async()=>{await api('/membros/curso/'+encodeURIComponent(id)+'/aceitar-termos','POST');$('#termos').hidden=true;openCourse(id)};
+  return false
+ }
+ $('#termos').hidden=true;
+ if(info.watermark&&userEmail){$('#wm').textContent=userEmail;$('#wm').hidden=false}else $('#wm').hidden=true;
+ return true
+}
 async function openCourse(id){
  try{
+  if(!await termosGate(id))return;
   course=await api('/courses/'+encodeURIComponent(id)+'/structure');
   lessons=course.modules.flatMap(m=>m.lessons.map(l=>({...l,moduleTitle:m.title})));
   const response=await api('/learning/progress?course_id='+encodeURIComponent(id));
@@ -28,8 +43,16 @@ async function openCourse(id){
   $('#course-title').textContent=course.course.title;$('#course-desc').textContent=course.course.description;
   $('#library').hidden=true;$('#viewer').hidden=false;$('#lesson-search').value='';
   selected=lessons.findIndex(x=>!done(x.id));if(selected<0)selected=0;
-  drawLesson();$('#viewer').scrollIntoView({behavior:'smooth',block:'start'})
+  drawLesson();comentarios();$('#viewer').scrollIntoView({behavior:'smooth',block:'start'})
  }catch(e){flash(e.message,true)}
+}
+async function comentarios(){
+ const l=lessons[selected];const box=$('#comentarios');
+ if(!l){box.innerHTML='';return}
+ const j=await api('/membros/aula/'+encodeURIComponent(l.id)+'/comentarios');
+ box.innerHTML='<h3>Comentários</h3>'+(j.comentarios.length?j.comentarios.map(c=>'<p class="comentario"><strong>'+esc(c.name)+'</strong>: '+esc(c.body)+' <span class="tiny">'+esc(c.created_at.slice(0,10))+'</span>'+(c.proprio||j.produtor?' <button class="subtle" data-cdel="'+esc(c.id)+'">excluir</button>':'')+'</p>').join(''):'<p class="tiny">Seja o primeiro a comentar.</p>')+'<form id="f-comentario"><input name="body" placeholder="Escreva um comentário" maxlength="2000" required><button class="btn">Comentar</button></form>';
+ document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{await api('/membros/aula/'+encodeURIComponent(l.id)+'/comentarios','DELETE',{id:b.dataset.cdel});comentarios()});
+ $('#f-comentario').onsubmit=async e=>{e.preventDefault();await api('/membros/aula/'+encodeURIComponent(l.id)+'/comentarios','POST',{body:e.target.body.value});comentarios()};
 }
 function progress(){
  const total=lessons.length,finished=lessons.filter(l=>done(l.id)).length,pct=total?Math.round(finished/total*100):0;
@@ -43,7 +66,7 @@ function drawOutline(){
   const items=lessons.map((l,i)=>({...l,index:i})).filter(l=>l.moduleTitle===title&&(l.title.toLocaleLowerCase('pt-BR').includes(q)||title.toLocaleLowerCase('pt-BR').includes(q)));
   return items.length?'<div class="module-group"><h4>'+esc(title)+'</h4>'+items.map(l=>'<button class="outline-lesson '+(selected===l.index?'selected':'')+'" data-lesson="'+l.index+'"><span>'+(done(l.id)?'✓':String(l.index+1).padStart(2,'0'))+'</span><strong>'+esc(l.title)+'</strong></button>').join('')+'</div>':''
  }).join('');
- document.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{const next=Number(b.dataset.lesson);if(next!==selected){leavingCurrentLesson();selected=next;drawLesson()}})
+ document.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{const next=Number(b.dataset.lesson);if(next!==selected){leavingCurrentLesson();selected=next;drawLesson();comentarios()}})
 }
 function drawLesson(){
  if(!lessons.length){$('#media').innerHTML='<div class="student-video-empty">Este curso ainda não possui aulas.</div>';$('#lesson-title').textContent='Sem aulas';$('#prev-lesson').disabled=true;$('#next-lesson').disabled=true;$('#mark-complete').disabled=true;progress();drawOutline();return}
@@ -75,7 +98,7 @@ $('#course-search').oninput=renderLibrary;
 $('#back-library').onclick=()=>{leavingCurrentLesson();$('#viewer').hidden=true;$('#library').hidden=false;$('#library').scrollIntoView({behavior:'smooth'})};
 $('#lesson-search').oninput=drawOutline;
 $('#prev-lesson').onclick=()=>{if(selected>0){leavingCurrentLesson();selected--;drawLesson()}};
-$('#next-lesson').onclick=()=>{if(selected<lessons.length-1){leavingCurrentLesson();selected++;drawLesson()}};
+$('#next-lesson').onclick=()=>{if(selected<lessons.length-1){leavingCurrentLesson();selected++;drawLesson();comentarios()}};
 $('#mark-complete').onclick=markComplete;
 window.addEventListener('pagehide',()=>{leavingCurrentLesson()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){const video=$('#lesson-video');if(video&&!video.paused)leavingCurrentLesson()}});
