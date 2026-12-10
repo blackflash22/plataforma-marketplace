@@ -228,18 +228,22 @@ function drawLesson(){
   progress();drawOutline();return
  }
  const l=lessons[selected];
+ const stage=document.querySelector('.stage');
  if(l.locked){
+  if(stage)stage.classList.add('vazia');
   $('#media').innerHTML='<div class="vempty"><span style="font-size:26px">🔒</span><p>Este módulo ainda não foi liberado. Ele fica disponível automaticamente na data indicada.</p></div>';
   setLessonMeta((l.moduleTitle||'')+' · BLOQUEADO',l.title);
   $('#material').innerHTML='<h3>Material da aula</h3><p class="tiny2">Disponível quando o módulo for liberado.</p>';
   $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;
   drawOutline();progress();return
  }
+ if(stage)stage.classList.remove('vazia');
  setLessonMeta((l.moduleTitle||'')+' · AULA '+(selected+1),l.title);
  // Aula sem nenhum conteúdo: explicar a situação e guiar a navegação, sem player preto.
  const ytId=(/(?:youtu\.be\/|v=)([\w-]{11})/.exec(l.youtube_url||'')||[])[1];
  const temMat=!!(l.content_text||l.attachment_name);
  if(!l.has_video&&!ytId&&!temMat){
+  if(stage)stage.classList.add('vazia');
   const prox=proximaDisponivel(selected);
   $('#media').innerHTML='<div class="vempty"><span style="font-size:26px">◌</span><p><strong>Esta aula ainda não tem conteúdo.</strong></p><p class="tiny2" style="max-width:420px;margin:0 auto">O produtor ainda não publicou vídeo, texto ou material aqui. Você não perde progresso por causa disso.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn-alt" id="v-conteudo">Ver conteúdo do curso</button>'+(prox>=0?'<button type="button" class="btn-play" id="v-prox" style="margin:0">Ir para a próxima aula disponível →</button>':'')+'</div></div>';
   const vc=$('#v-conteudo');if(vc)vc.onclick=()=>{const p=document.querySelector('.playlist');if(p)p.scrollIntoView({behavior:'smooth',block:'start'})};

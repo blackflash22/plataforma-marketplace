@@ -102,6 +102,12 @@ button.subtle:hover{color:var(--acc-txt)}
 .stage .lesson-tag{position:absolute;left:16px;top:14px;font-size:11px;color:var(--acc,#C6F24E);font-family:'Sora';letter-spacing:.12em;pointer-events:none;z-index:3;background:rgba(9,9,11,.6);padding:5px 9px;border-radius:8px}
 #wm{position:absolute;bottom:14px;right:14px;color:rgba(255,255,255,.75);font-size:11px;pointer-events:none;z-index:5;background:rgba(9,9,11,.55);padding:4px 8px;border-radius:8px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vempty{display:grid;place-items:center;height:100%;color:var(--sf-texto3);font-size:14px;text-align:center;gap:6px}
+.stage.vazia{background:var(--sf-card,#fff);aspect-ratio:auto;border-color:var(--sf-borda)}
+.stage.vazia #media{position:static}
+.stage.vazia .vempty{color:var(--sf-texto2);padding:28px 18px}
+.stage.vazia .vempty .tiny2{color:var(--sf-texto3)}
+.stage.vazia #wm{display:none}
+.stage.vazia .lesson-tag{position:static;display:inline-block;background:var(--sf-input);color:var(--acc-txt);margin:14px 0 0 16px}
 
 /* Overlay "a seguir": contagem regressiva apos concluir */
 .nextup{position:absolute;inset:0;z-index:7;display:grid;place-items:center;background:rgba(9,9,11,.82);backdrop-filter:blur(4px)}
