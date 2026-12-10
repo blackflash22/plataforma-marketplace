@@ -33,7 +33,7 @@ async function loadLibrary(){
    const pr=await api('/learning/progress?course_id='+encodeURIComponent(c.id));
    const pm=new Map(pr.progress.map(p=>[p.lesson_id,{pos:p.position_seconds,done:!!p.completed}]));
    const total=all.length,fin=all.filter(l=>pm.get(l.id)?.done).length;
-   const next=all.find(l=>!pm.get(l.id)?.done)||null;
+   const next=all.find(l=>!l.locked&&!pm.get(l.id)?.done&&(l.has_video||l.youtube_url||l.content_text||l.attachment_name))||null;
    const started=all.some(l=>{const r=pm.get(l.id);return r&&(r.pos>0||r.done)});
    libProg.set(c.id,{total,fin,pct:total?Math.round(fin/total*100):0,started,next,nextPos:next?pm.get(next.id)?.pos||0:0,modules:st.modules.length});
   }catch{}
@@ -50,7 +50,7 @@ function renderLibrary(){
  let html='';
  if(pick){
   const {c,p}=pick,cov=coverFor(c);
-  const where=p.next?('Módulo '+esc(p.next.moduleTitle||'')+' · '+esc(p.next.title)+(p.nextPos>0?' · você parou em '+fmt(p.nextPos):'')):'Curso concluído — revise quando quiser';
+  const where=p.next?('Módulo '+esc(p.next.moduleTitle||'')+' · '+esc(p.next.title)+(p.nextPos>0?' · você parou em '+fmt(p.nextPos):'')):(p.pct>=100?'Curso concluído — revise quando quiser':'Sem aulas novas no momento — revise o conteúdo disponível');
   html+='<section class="hero"><div class="hero-bg" style="'+(cov?"background-image:url('"+cov+"')":'background:#14171d')+'"></div><div class="hero-in">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CONTINUE DE ONDE PAROU</span><h1>'+esc(c.title)+'</h1><p>'+where+'</p><button class="btn-play" id="hero-play">▶ Continuar assistindo</button></div></div></section>';
  }
  html+='<h2 class="row-t">Meus cursos <small>'+enrolled.length+(enrolled.length===1?' curso':' cursos')+'</small></h2>';
