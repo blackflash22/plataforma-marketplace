@@ -19,6 +19,8 @@ export function setupEntitlements(db,hooks={}){
  addCol2('enrollment_grants','state_reason','TEXT');
  addCol2('enrollment_grants','state_actor','TEXT');
  addCol2('enrollment_grants','updated_at','TEXT');
+ // B8 — inbox: o evento do PSP guarda o payload bruto para auditoria/reconciliação.
+ addCol2('payment_events','payload','TEXT');
  const ESTADOS=new Set(['active','grace','canceled','revoked','blocked']);
  const grantEfetivo="(COALESCE(state,'active') IN('active','grace') OR (state='canceled' AND valid_until>datetime('now')))";
  // Recomputa a matrícula a partir dos grants restantes. Nunca apaga a matrícula.
@@ -63,7 +65,7 @@ export function setupEntitlements(db,hooks={}){
   }
  }
  // Chamável apenas após verificação autoritativa do pagamento.
- function applyVerifiedPayment({provider,eventId,orderId,amountCents,currency,paymentReference}){
+ function applyVerifiedPayment({provider,eventId,orderId,amountCents,currency,paymentReference,payload}){
   if(!provider||!eventId||!orderId||!paymentReference)throw Error('Evento incompleto');
   if(currency!=='BRL'||!Number.isSafeInteger(amountCents)||amountCents<=0)throw Error('Moeda ou valor inválido');
   db.exec('BEGIN IMMEDIATE');
@@ -74,7 +76,7 @@ export function setupEntitlements(db,hooks={}){
    if(!order||order.status!=='pending_provider'||order.amount_cents!==amountCents)throw Error('Pedido não corresponde ao pagamento');
    // Não permitir que pedidos de demonstração sejam convertidos em pagos.
    const buyer=db.prepare('SELECT id FROM users WHERE email=?').get(order.buyer_email);
-   db.prepare('INSERT INTO payment_events(provider,event_id,order_id) VALUES(?,?,?)').run(provider,eventId,orderId);
+   db.prepare('INSERT INTO payment_events(provider,event_id,order_id,payload) VALUES(?,?,?,?)').run(provider,eventId,orderId,payload?String(payload).slice(0,8000):null);
    db.prepare("UPDATE orders SET status='paid' WHERE id=? AND status='pending_provider'").run(orderId);
    let granted=0;
    if(buyer){

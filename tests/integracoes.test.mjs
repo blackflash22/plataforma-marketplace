@@ -46,3 +46,14 @@ test('API key: cria uma vez, lê vendas só do dono, revoga',async()=>{
  res={};await i.publica(req('GET',{},{'x-api-key':key}),res,'/api/v1/vendas');
  assert.equal(res.status,401);
 });
+test('outbox: dedupe de efeito econômico — mesmo pedido não dispara o mesmo evento 2x',async()=>{
+ const i=base();
+ let res={};await i.painel(req('POST',{name:'Hook',url:'https://meusistema.com/hook'}),res,'/api/painel/webhooks',me);
+ assert.equal(res.status,201);
+ i.dispatch('u1','p1','venda_aprovada',{order_id:'o1',amount_cents:4990});
+ i.dispatch('u1','p1','venda_aprovada',{order_id:'o1',amount_cents:4990}); // replay do PSP
+ i.dispatch('u1','p1','venda_upsell',{order_id:'o1',amount_cents:1000}); // evento diferente, mesmo pedido: entra
+ i.dispatch('u1','p1','venda_aprovada',{order_id:'o2',amount_cents:4990}); // pedido diferente: entra
+ res={};await i.painel(req('GET'),res,'/api/painel/webhooks',me);
+ assert.equal(res.data.webhooks[0].entregas,3);
+});

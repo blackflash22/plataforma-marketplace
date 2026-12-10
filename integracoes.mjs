@@ -8,12 +8,18 @@ export const EVENTOS=['venda_aprovada','venda_upsell','carrinho_abandonado','ass
 export function setupIntegracoes(db,{json,body,limit}){
  db.exec('CREATE TABLE IF NOT EXISTS webhooks(id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id),product_id TEXT REFERENCES products(id),name TEXT NOT NULL,url TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1,created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  db.exec('CREATE TABLE IF NOT EXISTS webhook_deliveries(id TEXT PRIMARY KEY,webhook_id TEXT NOT NULL REFERENCES webhooks(id),event TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT "simulado",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+ // B8 — outbox com dedupe de efeito econômico: um evento por pedido/assinatura por webhook.
+ try{db.exec("ALTER TABLE webhook_deliveries ADD COLUMN dedupe_key TEXT")}catch{}
+ db.exec('CREATE UNIQUE INDEX IF NOT EXISTS webhook_deliveries_dedupe ON webhook_deliveries(webhook_id,dedupe_key)');
  db.exec('CREATE TABLE IF NOT EXISTS api_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),name TEXT NOT NULL,prefix TEXT NOT NULL,key_hash TEXT UNIQUE NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,last_used_at TEXT)');
  function dispatch(ownerId,productId,event,payload){
   if(!EVENTOS.includes(event))return;
   const hooks=db.prepare('SELECT * FROM webhooks WHERE owner_id=? AND active=1 AND (product_id IS NULL OR product_id=?)').all(ownerId,productId);
-  const ins=db.prepare("INSERT INTO webhook_deliveries(id,webhook_id,event,payload,status) VALUES(?,?,?,?,'simulado')");
-  for(const h of hooks)ins.run(uid(),h.id,event,JSON.stringify({event,product_id:productId,...payload}).slice(0,4000));
+  // Efeito econômico único: o mesmo pedido/assinatura nunca dispara o mesmo evento 2x
+  // no mesmo webhook, mesmo que o fluxo chame dispatch de novo (ex.: replay de PSP).
+  const dedupe=event+':'+(payload&&(payload.order_id||payload.subscription_id||uid()));
+  const ins=db.prepare("INSERT OR IGNORE INTO webhook_deliveries(id,webhook_id,event,dedupe_key,payload,status) VALUES(?,?,?,?,?,'simulado')");
+  for(const h of hooks)ins.run(uid(),h.id,event,dedupe,JSON.stringify({event,product_id:productId,...payload}).slice(0,4000));
  }
  const urlOk=u=>{try{const x=new URL(u);return x.protocol==='https:'&&x.hostname.includes('.')&&!/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(x.hostname)}catch{return false}};
  async function painel(req,res,path,me){

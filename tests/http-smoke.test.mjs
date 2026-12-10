@@ -73,5 +73,24 @@ test('fluxo HTTP local: navegação, autenticação, CSRF, sessões e recuperaç
   r=await fetch(base+'/api/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({email:unique,password:'senhaTrocada45678'})});
   assert.equal(r.status,200,'login com a senha trocada');
   r=await fetch(base+'/api/me',{headers:{Cookie:updated}});assert.equal(r.status,401);
+  // B8 — Idempotency-Key na criação de pedido: replay devolve a resposta original.
+  r=await fetch(base+'/api/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({email:unique,password:'senhaTrocada45678'})});
+  const ck=r.headers.get('set-cookie').split(';')[0];
+  r=await fetch(base+'/api/products',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,Cookie:ck},body:JSON.stringify({title:'Produto Idempotência',price:49.9})});
+  assert.equal(r.status,201);
+  const prod=(await r.json()).id;
+  const ikey='teste-'+Date.now();
+  const pedido={product_id:prod,buyer_name:'Comprador Teste',buyer_email:'comprador-'+Date.now()+'@example.com'};
+  const r1=await fetch(base+'/api/orders/demo',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,'Idempotency-Key':ikey},body:JSON.stringify(pedido)});
+  assert.equal(r1.status,201);
+  const p1=await r1.json();
+  const r2=await fetch(base+'/api/orders/demo',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,'Idempotency-Key':ikey},body:JSON.stringify(pedido)});
+  assert.equal(r2.status,201);
+  assert.equal(r2.headers.get('idempotent-replay'),'true','replay marcado');
+  const p2=await r2.json();
+  assert.equal(p2.id,p1.id,'replay devolve o mesmo pedido');
+  r=await fetch(base+'/api/orders',{headers:{Cookie:ck}});
+  const vendas=(await r.json()).orders.filter(o=>o.buyer_email===pedido.buyer_email);
+  assert.equal(vendas.length,1,'nenhum pedido duplicado');
  }finally{cleanup()}
 });
