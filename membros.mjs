@@ -37,6 +37,7 @@ export function setupMembros(db,{uid,json,body,limit}){
  addCol('courses','terms','TEXT NOT NULL DEFAULT ""');
  addCol('courses','watermark','INTEGER NOT NULL DEFAULT 1');
  addCol('courses','support_email','TEXT NOT NULL DEFAULT ""');
+ addCol('lessons','status',"TEXT NOT NULL DEFAULT 'published'");
  db.exec('CREATE TABLE IF NOT EXISTS lesson_progress(user_id TEXT NOT NULL,lesson_id TEXT NOT NULL,position_seconds INTEGER NOT NULL DEFAULT 0,completed INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,lesson_id))'); // criada pelo learning; redeclarada para o certificado funcionar isolado
  db.exec('CREATE TABLE IF NOT EXISTS lesson_comments(id TEXT PRIMARY KEY,lesson_id TEXT NOT NULL REFERENCES lessons(id),user_id TEXT NOT NULL REFERENCES users(id),body TEXT NOT NULL,deleted INTEGER NOT NULL DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  db.exec('CREATE TABLE IF NOT EXISTS terms_acceptance(course_id TEXT NOT NULL REFERENCES courses(id),user_id TEXT NOT NULL REFERENCES users(id),terms_hash TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(course_id,user_id))');
@@ -63,8 +64,8 @@ export function setupMembros(db,{uid,json,body,limit}){
    }
    if(!acesso(user,c.id,c.owner_id))return json(res,403,{error:'Sem acesso ao curso'});
    if(parts[5]==='certificado.pdf'&&m==='GET'){
-    const tot=db.prepare('SELECT COUNT(*) n FROM lessons l JOIN course_modules cm ON cm.id=l.module_id WHERE cm.course_id=?').get(c.id).n;
-    const feitas=db.prepare('SELECT COUNT(*) n FROM lesson_progress lp JOIN lessons l ON lp.lesson_id=l.id JOIN course_modules cm ON cm.id=l.module_id WHERE cm.course_id=? AND lp.user_id=? AND lp.completed=1').get(c.id,user.id).n;
+    const tot=db.prepare("SELECT COUNT(*) n FROM lessons l JOIN course_modules cm ON cm.id=l.module_id WHERE cm.course_id=? AND COALESCE(l.status,'published')='published'").get(c.id).n;
+    const feitas=db.prepare("SELECT COUNT(*) n FROM lesson_progress lp JOIN lessons l ON lp.lesson_id=l.id JOIN course_modules cm ON cm.id=l.module_id WHERE cm.course_id=? AND lp.user_id=? AND lp.completed=1 AND COALESCE(l.status,'published')='published'").get(c.id,user.id).n;
     const dono=c.owner_id===user.id;
     if(!dono&&!(tot>0&&feitas>=tot))return json(res,403,{error:'O certificado é liberado ao concluir 100% das aulas.'});
     const owner=db.prepare('SELECT name FROM users WHERE id=?').get(c.owner_id);

@@ -159,7 +159,7 @@ function drawOutline(){
   return '<div class="mod"><div class="mod-h"><h4>'+esc(title)+'</h4><span>'+items.length+(items.length>1?' aulas':' aula')+'</span></div><ul class="eps">'+items.map(l=>{
    const w=done(l.id),playing=selected===l.index,saved=progressById.get(l.id)?.position_seconds||0;
    if(l.locked)return '<li class="ep locked" title="Este módulo ainda não foi liberado"><span class="num">🔒</span><span class="t">'+esc(l.title)+'</span><span class="dur">libera em '+(l.unlocks_at?new Date(l.unlocks_at.replace(' ','T')+'Z').toLocaleDateString('pt-BR'):'breve')+'</span></li>';
-   return '<li class="ep'+(w?' watched':'')+(playing?' playing':'')+'" data-lesson="'+l.index+'"><span class="num">'+(w?'✓':l.index+1)+'</span><span class="t">'+esc(l.title)+'</span><span class="dur">'+(!w&&saved>0?'retomar '+fmt(saved):'')+'</span></li>';
+   return '<li class="ep'+(w?' watched':'')+(playing?' playing':'')+'" data-lesson="'+l.index+'"><span class="num">'+(w?'✓':l.index+1)+'</span><span class="t">'+esc(l.title)+(l.status==='draft'?' <span class="dur">rascunho</span>':'')+'</span><span class="dur">'+(!w&&saved>0?'retomar '+fmt(saved):'')+'</span></li>';
   }).join('')+'</ul></div>';
  }).join('');
  document.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.lesson);if(lessons[n]&&lessons[n].locked){flash('Este módulo ainda não foi liberado para você.',true);return}if(n!==selected){leavingCurrentLesson();selected=n;drawLesson();comentarios()}});
@@ -213,7 +213,11 @@ function drawLesson(){
  if(l.content_text)mat+='<p class="lesson-text">'+esc(l.content_text)+'</p>';
  if(l.attachment_name)mat+=l.has_attachment?'<a class="anexo" href="/api/lessons/'+esc(l.id)+'/anexo">⬇ '+esc(l.attachment_name)+'</a>':'<p class="tiny2">📎 '+esc(l.attachment_name)+' (arquivo indisponível)</p>';
  if(!l.content_text&&!l.attachment_name)mat+='<p class="tiny2">Nenhum material nesta aula.</p>';
+ // Aula sem vídeo: conclusão só por comando explícito do aluno, e só quando há material para consumir.
+ const semVideo=!l.has_video&&!yt,temMaterial=!!(l.content_text||l.attachment_name);
+ if(semVideo&&temMaterial)mat+=done(l.id)?'<p class="tiny2" style="margin-top:12px">✓ Aula concluída</p>':'<button type="button" id="concluir-aula" class="btn-concluir">✓ Concluir aula</button>';
  $('#material').innerHTML=mat;
+ const cbtn=$('#concluir-aula');if(cbtn)cbtn.onclick=()=>concluiu(l,progressById.get(l.id)?.position_seconds||0);
  const ytfr=$('#yt-frame');if(ytfr)ytfr.addEventListener('load',()=>{try{ytfr.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'*')}catch{}});
  if(l.has_video||l.has_attachment)fetch('/api/lessons/'+l.id+'/midia').then(r=>r.ok?r.json():null).then(m=>{const v=$('#lesson-video');if(v&&m&&m.video)v.src=m.video;else if(v&&l.has_video)v.src='/api/lessons/'+l.id+'/video';const a=$('#material .anexo');if(a&&m&&m.anexo)a.href=m.anexo}).catch(()=>{const v=$('#lesson-video');if(v&&l.has_video)v.src='/api/lessons/'+l.id+'/video'});
  $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;
@@ -232,7 +236,7 @@ function drawLesson(){
  }
  drawOutline();progress()
 }
-// Conclusão é sempre automática: ao terminar de assistir a aula inteira (vídeo próprio ou YouTube).
+// Conclusão por regra explícita: vídeo (próprio ou YouTube) conclui ao terminar de assistir; aula sem vídeo conclui só pelo botão "Concluir aula".
 async function concluiu(l,pos){
  await saveProgress(l.id,pos,true,true);
  showNextup();

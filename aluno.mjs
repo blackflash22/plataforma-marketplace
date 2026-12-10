@@ -23,7 +23,7 @@ export function setupAluno(db,{uid,hash,check,auth,json,body,email,validEmail,li
   }
   if(path==='/api/aluno/cursos'&&m==='GET'){
    if(!me)return json(res,401,{error:'Login necessário'});
-   return json(res,200,{cursos:db.prepare('SELECT c.id,c.title,c.description,c.cover_url,(SELECT COUNT(*) FROM lessons l JOIN course_modules mo ON mo.id=l.module_id WHERE mo.course_id=c.id) aulas FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.user_id=? ORDER BY c.title').all(me.id)});
+   return json(res,200,{cursos:db.prepare("SELECT c.id,c.title,c.description,c.cover_url,(SELECT COUNT(*) FROM lessons l JOIN course_modules mo ON mo.id=l.module_id WHERE mo.course_id=c.id AND COALESCE(l.status,'published')='published') aulas FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.user_id=? ORDER BY c.title").all(me.id)});
   }
   return null;
  };

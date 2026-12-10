@@ -8,7 +8,8 @@ const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.i
 const statuses=new Set(['all','demo_approved','pending_provider','paid']);
 export function setupLearning(db){
  db.exec('CREATE TABLE IF NOT EXISTS lesson_progress(user_id TEXT NOT NULL REFERENCES users(id),lesson_id TEXT NOT NULL REFERENCES lessons(id),position_seconds INTEGER NOT NULL DEFAULT 0,completed INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,lesson_id))');
- const lesson=db.prepare('SELECT l.id,m.course_id,c.owner_id FROM lessons l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id WHERE l.id=?');
+ try{db.exec("ALTER TABLE lessons ADD COLUMN status TEXT NOT NULL DEFAULT 'published'")}catch{}
+ const lesson=db.prepare('SELECT l.id,l.status,m.course_id,c.owner_id FROM lessons l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id WHERE l.id=?');
  const access=(user,courseId,ownerId)=>ownerId===user.id||!!db.prepare("SELECT 1 FROM enrollments WHERE course_id=? AND user_id=? AND (expires_at IS NULL OR expires_at>datetime('now'))").get(courseId,user.id);
  try{db.exec('ALTER TABLE enrollments ADD COLUMN expires_at TEXT')}catch{}
  // Job de expiração: o corte é aplicado na leitura (toda rota de acesso checa expires_at);
@@ -29,6 +30,7 @@ export function setupLearning(db){
    const b=await jsonBody(req),l=lesson.get(String(b.lesson_id||''));
    if(!l)return respond(res,404,{error:'Aula não encontrada'});
    if(!access(user,l.course_id,l.owner_id))return respond(res,403,{error:'Sem matrícula'});
+   if(l.status&&l.status!=='published'&&l.owner_id!==user.id)return respond(res,404,{error:'Aula não encontrada'});
    const pos=Number(b.position_seconds),done=b.completed;
    if(!Number.isSafeInteger(pos)||pos<0||pos>86400||typeof done!=='boolean')return respond(res,400,{error:'Progresso inválido'});
    db.prepare("INSERT INTO lesson_progress(user_id,lesson_id,position_seconds,completed) VALUES(?,?,?,?) ON CONFLICT(user_id,lesson_id) DO UPDATE SET position_seconds=excluded.position_seconds,completed=excluded.completed,updated_at=CURRENT_TIMESTAMP").run(user.id,l.id,pos,Number(done));
@@ -42,7 +44,7 @@ export function setupLearning(db){
    const rows=[];
    for(const c of chosen){
     const enrolled=db.prepare('SELECT u.id,u.name,u.email FROM enrollments e JOIN users u ON u.id=e.user_id WHERE e.course_id=? AND e.user_id<>? ORDER BY u.name').all(c.id,user.id);
-    const total=db.prepare('SELECT COUNT(*) n FROM lessons l JOIN course_modules m ON m.id=l.module_id WHERE m.course_id=?').get(c.id).n;
+    const total=db.prepare("SELECT COUNT(*) n FROM lessons l JOIN course_modules m ON m.id=l.module_id WHERE m.course_id=? AND COALESCE(l.status,'published')='published'").get(c.id).n;
     const done=db.prepare('SELECT COUNT(*) n FROM lesson_progress lp JOIN lessons l ON lp.lesson_id=l.id JOIN course_modules m ON m.id=l.module_id WHERE m.course_id=? AND lp.user_id=? AND lp.completed=1');
     for(const u of enrolled){
      const n=done.get(c.id,u.id).n;
