@@ -1,10 +1,10 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,method='GET',data){const r=await fetch('/api'+path,{method,credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined}),j=await r.json();if(!r.ok)throw Error(j.error||'Falha');return j}
-let me=null,userEmail='',membroInfo=null,enrolled=[],libProg=new Map(),course=null,lessons=[],selected=0,progressById=new Map(),lastSaved=0,wmOn=false;
+let me=null,userEmail='',membroInfo=null,enrolled=[],libProg=new Map(),course=null,lessons=[],selected=0,progressById=new Map(),lastSaved=0,wmOn=false,nextTimer=null;
 const telemetry=(lessonId,kind,seconds,beacon=false)=>{const payload=JSON.stringify({lesson_id:lessonId,kind,position_seconds:Math.max(0,Math.min(86400,Math.floor(Number(seconds)||0)))});if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/learning/playback-event',new Blob([payload],{type:'application/json'}));return}fetch('/api/learning/playback-event',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:payload,keepalive:kind==='leave'}).catch(()=>{})};
 const done=id=>progressById.get(id)?.completed===true;
-const flash=(s,bad)=>{const f=$('#student-flash');f.className=bad?'flash bad':'flash good';f.textContent=s};
+const flash=(s,bad)=>{const f=$('#student-flash');f.className=bad?'flash bad':'flash good';f.textContent=s;clearTimeout(f._t);f._t=setTimeout(()=>{f.className='flash'},6000)};
 const fmt=s=>{s=Math.max(0,Math.floor(Number(s)||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 // Sem capa pré-definida: a imagem é sempre a que o produtor configurou no curso.
 const coverFor=c=>{const u=(c&&c.cover_url||'').trim();return u||null};
@@ -38,21 +38,21 @@ const heroPick=()=>{
  return cands.find(x=>x.p.pct>0&&x.p.pct<100)||cands.find(x=>x.p.pct<100)||cands[0]||null;
 }
 function renderLibrary(){
- course=null;
+ course=null;cancelNextup();
  const pick=heroPick();
  let html='';
  if(pick){
   const {c,p}=pick,cov=coverFor(c);
   const where=p.next?('Módulo '+esc(p.next.moduleTitle||'')+' · '+esc(p.next.title)+(p.nextPos>0?' · você parou em '+fmt(p.nextPos):'')):'Curso concluído — revise quando quiser';
-  html+='<section class="hero"><div class="hero-bg" style="'+(cov?"background-image:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'"></div><div class="hero-in">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CONTINUE DE ONDE PAROU</span><h1>'+esc(c.title)+'</h1><p>'+where+'</p><button class="btn-play" id="hero-play">▶ Continuar assistindo</button></div></div></section>';
+  html+='<section class="hero"><div class="hero-bg" style="'+(cov?"background-image:url('"+cov+"')":'background:#14171d')+'"></div><div class="hero-in">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CONTINUE DE ONDE PAROU</span><h1>'+esc(c.title)+'</h1><p>'+where+'</p><button class="btn-play" id="hero-play">▶ Continuar assistindo</button></div></div></section>';
  }
  html+='<h2 class="row-t">Meus cursos <small>'+enrolled.length+(enrolled.length===1?' curso':' cursos')+'</small></h2>';
- if(!enrolled.length)html+='<div class="panel empty"><h3>Nenhum curso liberado</h3><p>Se você recebeu um convite, confirme que entrou com a mesma conta do convite. O acesso é liberado pelo produtor.</p></div>';
+ if(!enrolled.length)html+='<div class="empty"><h3>Nenhum curso liberado</h3><p>Se você recebeu um convite, confirme que entrou com a mesma conta do convite. O acesso é liberado pelo produtor.</p></div>';
  else html+='<div class="rail">'+enrolled.map(c=>{
   const p=libProg.get(c.id),cov=coverFor(c),pct=p?p.pct:0;
-  if(p&&p.expired)return '<div class="card expired"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">acesso expirado</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">Seu acesso expirou'+(c.expires_at?' em '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'')+'. Renove para continuar.</div></div></div></div>';
+  if(p&&p.expired)return '<div class="card expired"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:#14171d')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">acesso expirado</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">Seu acesso expirou'+(c.expires_at?' em '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'')+'. Renove para continuar.</div></div></div></div>';
   const validade=c.expires_at?' · acesso até '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'';
-  return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:linear-gradient(135deg,#232b3a,#12151d)')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+validade+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
+  return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:#14171d')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+validade+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
  }).join('')+'</div>';
  html+=rodapeMarca();
  $('#view').innerHTML=html;
@@ -87,11 +87,11 @@ function mostraBoasVindas(courseId){
  const ov=document.createElement('div');
  ov.style.cssText='position:fixed;inset:0;background:rgba(5,7,10,.78);display:grid;place-items:center;z-index:60;padding:20px';
  const texto=esc(m.welcome_text).replace(/\n/g,'<br>');
- ov.innerHTML='<div style="max-width:460px;width:100%;background:var(--sf-painel);border:1px solid var(--sf-borda2);border-radius:18px;padding:28px 26px;text-align:center">'
+ ov.innerHTML='<div style="max-width:460px;width:100%;background:var(--sf-painel);border:1px solid var(--sf-borda2);border-radius:14px;padding:28px 26px;text-align:center">'
  +(m.logo_url?'<img src="'+esc(m.logo_url)+'" alt="" style="height:44px;border-radius:10px;margin-bottom:14px">':'')
  +'<div style="font-family:Sora,sans-serif;font-weight:700;font-size:20px;color:var(--acc-txt);margin-bottom:10px">'+esc(m.brand_name||'Boas-vindas!')+'</div>'
  +'<p style="color:var(--sf-texto6);font-size:14px;line-height:1.65;margin-bottom:20px;text-align:left">'+texto+'</p>'
- +'<button id="wl-ok" style="background:var(--acc,#C6F24E);color:#0B0D12;font-weight:700;font-family:Sora,sans-serif;font-size:14px;padding:12px 30px;border-radius:10px;border:0;cursor:pointer">Começar</button></div>';
+ +'<button id="wl-ok" style="background:var(--acc,#C6F24E);color:#09090B;font-weight:700;font-family:Sora,sans-serif;font-size:14px;padding:12px 30px;border-radius:9px;border:0;cursor:pointer">Começar</button></div>';
  document.body.appendChild(ov);
  ov.querySelector('#wl-ok').onclick=()=>{try{localStorage.setItem(chave,'1')}catch{};ov.remove()};
 }
@@ -124,12 +124,14 @@ async function openCourse(id){
 function renderCourse(){
  const cov=coverFor(course.course);
  $('#view').innerHTML='<button class="subtle backrow" id="back-library">← Meus cursos</button>'
- +'<div class="course-head">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CURSO</span><h1 style="font-size:26px;margin:6px 0 8px">'+esc(course.course.title)+'</h1>'+(course.course.description?'<p style="color:var(--sf-texto2);font-size:13px;max-width:560px">'+esc(course.course.description)+'</p>':'')+'<div class="prog-big"><div class="pbar"><i id="prog-fill" style="width:0%"></i></div><b id="prog-pct">0%</b></div></div></div>'
- +'<div class="stage"><button class="teatro-btn" id="teatro-btn" title="Modo cinema (T)">⛶</button><div id="media"></div><span class="lesson-tag" id="stage-tag"></span><span class="lesson-name" id="stage-name"></span><div id="wm" hidden></div></div>'
- +'<div class="layout"><div class="panel"><h3 style="font-size:15px;margin-bottom:6px">Conteúdo do curso</h3><input id="lesson-search" class="dark" placeholder="Encontrar aula"><div id="outline"></div></div>'
- +'<div><div class="panel" id="material"></div>'
- +'<div class="panel evol" style="margin-top:18px"><h3 style="font-size:15px">Minha evolução</h3><p class="tiny2" id="evol-txt"></p><div class="btnrow"><button class="btn-alt" id="prev-lesson">← Anterior</button><button class="btn-alt" id="next-lesson">Próxima →</button></div></div>'
- +'<div class="panel" style="margin-top:18px" id="comentarios"></div></div></div>';
+ +'<div class="course-head">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CURSO</span><h1>'+esc(course.course.title)+'</h1>'+(course.course.description?'<p>'+esc(course.course.description)+'</p>':'')+'<div class="prog-big"><div class="pbar"><i id="prog-fill" style="width:0%"></i></div><b id="prog-pct">0%</b></div></div></div>'
+ +'<div class="player-grid">'
+ +'<div class="pm-stage"><div class="stage"><button class="teatro-btn" id="teatro-btn" title="Modo cinema (T)">⛶</button><div id="media"></div><span class="lesson-tag" id="stage-tag"></span><div id="wm" hidden></div></div>'
+ +'<div class="player-tools" id="tools-bar" hidden></div>'
+ +'<div class="lesson-info"><div><span class="eyebrow" id="li-tag"></span><h2 id="li-title"></h2></div><div class="lesson-nav"><button class="btn-alt" id="prev-lesson">← Anterior</button><button class="btn-alt" id="next-lesson">Próxima →</button></div></div></div>'
+ +'<aside class="playlist"><div class="playlist-h"><div class="pl-top"><h3>Conteúdo do curso</h3><b id="pl-count"></b></div><div class="pbar"><i id="pl-fill" style="width:0%"></i></div><input id="lesson-search" class="dark" placeholder="Buscar aula"></div><div class="playlist-list" id="outline"></div></aside>'
+ +'<div class="pm-extra"><div id="banner-slot"></div><section class="secao" id="material"></section><section class="secao" id="comentarios"></section></div>'
+ +'</div>';
  $('#teatro-btn').onclick=()=>{const on=document.body.classList.toggle('teatro');$('#teatro-btn').textContent=on?'✕':'⛶';$('#teatro-btn').title=on?'Sair do modo cinema (T)':'Modo cinema (T)'};
  $('#back-library').onclick=()=>{leavingCurrentLesson();renderLibrary();window.scrollTo({top:0,behavior:'smooth'})};
  $('#lesson-search').oninput=drawOutline;
@@ -142,10 +144,11 @@ function progress(){
  const total=lessons.length,fin=lessons.filter(l=>done(l.id)).length,pct=total?Math.round(fin/total*100):0;
  const f=$('#prog-fill');if(f)f.style.width=pct+'%';
  const b=$('#prog-pct');if(b)b.textContent=pct+'%';
- const t=$('#evol-txt');if(t)t.textContent=fin+' de '+total+' aulas concluídas';
- let bn=$('#evol-banner');
- if(pct===100&&total>0){if(!bn){bn=document.createElement('div');bn.id='evol-banner';bn.className='concluido-banner';bn.innerHTML='🎉 Parabéns! Você concluiu este curso. <a href="/api/membros/curso/'+esc(course.course.id)+'/certificado.pdf" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline;font-weight:800">Baixar certificado (PDF)</a>';t&&t.insertAdjacentElement('afterend',bn)}}
- else if(bn)bn.remove();
+ const pf=$('#pl-fill');if(pf)pf.style.width=pct+'%';
+ const pc=$('#pl-count');if(pc)pc.textContent=fin+'/'+total+' aulas';
+ const slot=$('#banner-slot');if(!slot)return;
+ if(pct===100&&total>0){slot.innerHTML='<div class="concluido-banner">🎉 Parabéns, você concluiu este curso. <a href="/api/membros/curso/'+esc(course.course.id)+'/certificado.pdf" target="_blank" rel="noopener">Baixar certificado (PDF)</a></div>'}
+ else slot.innerHTML='';
 }
 function drawOutline(){
  const q=($('#lesson-search')?.value||'').toLocaleLowerCase('pt-BR');
@@ -161,27 +164,52 @@ function drawOutline(){
  }).join('');
  document.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.lesson);if(lessons[n]&&lessons[n].locked){flash('Este módulo ainda não foi liberado para você.',true);return}if(n!==selected){leavingCurrentLesson();selected=n;drawLesson();comentarios()}});
 }
+function cancelNextup(){
+ if(nextTimer){clearInterval(nextTimer);nextTimer=null}
+ const o=$('#nextup');if(o)o.remove();
+}
+function showNextup(){
+ drawOutline();progress();
+ const nextIdx=selected+1;
+ if(nextIdx>=lessons.length||lessons[nextIdx].locked)return;
+ const l=lessons[nextIdx],stage=$('.stage');if(!stage)return;
+ cancelNextup();
+ const ov=document.createElement('div');ov.className='nextup';ov.id='nextup';
+ ov.innerHTML='<div class="nextup-in"><div class="done">AULA CONCLUÍDA ✓</div><h3>'+esc(l.title)+'</h3><p>é a próxima aula</p><div class="count" id="nx-count">5</div><div class="btns"><button class="btn-play" id="nx-now">Assistir agora</button><button class="btn-alt" id="nx-cancel">Ficar aqui</button></div></div>';
+ stage.appendChild(ov);
+ let n=5;
+ const go=()=>{if(nextTimer){clearInterval(nextTimer);nextTimer=null}selected=nextIdx;drawLesson();comentarios();const v=$('#lesson-video');if(v)v.play().catch(()=>{})};
+ nextTimer=setInterval(()=>{n--;const c=$('#nx-count');if(!c){clearInterval(nextTimer);nextTimer=null;return}if(n<=0){go()}else c.textContent=n},1000);
+ ov.querySelector('#nx-now').onclick=go;
+ ov.querySelector('#nx-cancel').onclick=()=>{cancelNextup()};
+}
+function setLessonMeta(tag,title){
+ const st=$('#stage-tag');if(st)st.textContent=tag;
+ const lt=$('#li-tag');if(lt)lt.textContent=tag;
+ const lh=$('#li-title');if(lh)lh.textContent=title;
+}
 function drawLesson(){
+ cancelNextup();
+ const tools=$('#tools-bar');if(tools){tools.hidden=true;tools.innerHTML=''}
  if(!lessons.length){
   $('#media').innerHTML='<div class="vempty">Este curso ainda não possui aulas.</div>';
-  $('#stage-name').textContent='Sem aulas';$('#stage-tag').textContent='';
-  $('#material').innerHTML='<h3 style="font-size:15px">Material da aula</h3><p class="tiny2">Nenhum material disponível.</p>';
+  setLessonMeta('','Sem aulas');
+  $('#material').innerHTML='<h3>Material da aula</h3><p class="tiny2">Nenhum material disponível.</p>';
   $('#prev-lesson').disabled=true;$('#next-lesson').disabled=true;
   progress();drawOutline();return
  }
  const l=lessons[selected];
  if(l.locked){
   $('#media').innerHTML='<div class="vempty"><span style="font-size:26px">🔒</span><p>Este módulo ainda não foi liberado. Ele fica disponível automaticamente na data indicada.</p></div>';
-  $('#stage-name').textContent=l.title;$('#stage-tag').textContent=(l.moduleTitle||'')+' · BLOQUEADO';
-  $('#material').innerHTML='<h3 style="font-size:15px">Material da aula</h3><p class="tiny2">Disponível quando o módulo for liberado.</p>';
+  setLessonMeta((l.moduleTitle||'')+' · BLOQUEADO',l.title);
+  $('#material').innerHTML='<h3>Material da aula</h3><p class="tiny2">Disponível quando o módulo for liberado.</p>';
   $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;
   drawOutline();progress();return
  }
- $('#stage-tag').textContent=(l.moduleTitle||'')+' · AULA '+(selected+1);
- $('#stage-name').textContent=l.title;
+ setLessonMeta((l.moduleTitle||'')+' · AULA '+(selected+1),l.title);
  const yt=(/(?:youtu\.be\/|v=)([\w-]{11})/.exec(l.youtube_url||'')||[])[1];
  $('#media').innerHTML=(l.youtube_url&&!l.has_video&&yt)?'<iframe id="yt-frame" src="https://www.youtube-nocookie.com/embed/'+esc(yt)+'?enablejsapi=1" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>':l.has_video?'<video id="lesson-video" controls preload="metadata" playsinline></video>':'<div class="vempty"><span style="font-size:26px">▷</span><p>O produtor ainda não enviou um vídeo para esta aula.</p></div>';
- let mat='<h3 style="font-size:15px">Material da aula</h3>';
+ let mat='<h3>Material da aula</h3>';
  if(l.content_text)mat+='<p class="lesson-text">'+esc(l.content_text)+'</p>';
  if(l.attachment_name)mat+=l.has_attachment?'<a class="anexo" href="/api/lessons/'+esc(l.id)+'/anexo">⬇ '+esc(l.attachment_name)+'</a>':'<p class="tiny2">📎 '+esc(l.attachment_name)+' (arquivo indisponível)</p>';
  if(!l.content_text&&!l.attachment_name)mat+='<p class="tiny2">Nenhum material nesta aula.</p>';
@@ -192,11 +220,10 @@ function drawLesson(){
  if(!l.has_video&&!yt&&!done(l.id))saveProgress(l.id,0,true,true);
  const video=$('#lesson-video');
  if(video){
-  const bar=document.createElement('div');bar.className='player-tools';
-  bar.innerHTML='<button type="button" data-skip="-10" title="Voltar 10s (←)">⏪ 10s</button><button type="button" data-skip="10" title="Avançar 10s (→)">10s ⏩</button><label class="vel">Velocidade <select id="vel"><option value="0.75">0,75x</option><option value="1" selected>1x</option><option value="1.25">1,25x</option><option value="1.5">1,5x</option><option value="2">2x</option></select></label><span class="tiny2">espaço: pausar · ← →: 10s · F: tela cheia</span>';
-  document.querySelector('.stage').insertAdjacentElement('afterend',bar);
-  bar.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{video.currentTime=Math.min(Math.max(0,video.currentTime+Number(b.dataset.skip)),video.duration||1e9)});
-  bar.querySelector('#vel').onchange=e=>{video.playbackRate=Number(e.target.value)};
+  tools.hidden=false;
+  tools.innerHTML='<button type="button" data-skip="-10" title="Voltar 10s (←)">−10s</button><button type="button" data-skip="10" title="Avançar 10s (→)">+10s</button><label class="vel">Velocidade <select id="vel"><option value="0.75">0,75x</option><option value="1" selected>1x</option><option value="1.25">1,25x</option><option value="1.5">1,5x</option><option value="2">2x</option></select></label><span class="tiny2">espaço: pausar · ← →: 10s · F: tela cheia</span>';
+  tools.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{video.currentTime=Math.min(Math.max(0,video.currentTime+Number(b.dataset.skip)),video.duration||1e9)});
+  tools.querySelector('#vel').onchange=e=>{video.playbackRate=Number(e.target.value)};
   const saved=progressById.get(l.id)?.position_seconds||0;
   video.addEventListener('loadedmetadata',()=>{if(saved>0&&Number.isFinite(video.duration)&&saved<video.duration-1)video.currentTime=saved},{once:true});
   video.addEventListener('play',()=>telemetry(l.id,'play',video.currentTime));
@@ -209,7 +236,7 @@ function drawLesson(){
 // Conclusão é sempre automática: ao terminar de assistir a aula inteira (vídeo próprio ou YouTube).
 async function concluiu(l,pos){
  await saveProgress(l.id,pos,true,true);
- if(selected<lessons.length-1&&!lessons[selected+1].locked){selected++;drawLesson();comentarios()}else drawLesson()
+ showNextup();
 }
 window.addEventListener('message',e=>{
  if(e.origin!=='https://www.youtube-nocookie.com'&&e.origin!=='https://www.youtube.com')return;
@@ -218,9 +245,9 @@ window.addEventListener('message',e=>{
 });
 async function comentarios(){
  const l=lessons[selected];const box=$('#comentarios');
- if(!l){box.innerHTML='';return}
+ if(!l||!box){if(box)box.innerHTML='';return}
  const j=await api('/membros/aula/'+encodeURIComponent(l.id)+'/comentarios');
- box.innerHTML='<h3 style="font-size:15px">Comentários</h3>'+(j.comentarios.length?j.comentarios.map(c=>'<p class="comentario"><strong>'+esc(c.name)+'</strong>: '+esc(c.body)+' <span class="data">'+esc(c.created_at.slice(0,10))+'</span>'+(c.proprio||j.produtor?' <button class="subtle" data-cdel="'+esc(c.id)+'">excluir</button>':'')+'</p>').join(''):'<p class="tiny2">Seja o primeiro a comentar. Tire dúvidas com o produtor nesta aula.</p>')+'<form class="f-comentario" id="f-comentario"><input class="dark" name="body" placeholder="Escreva um comentário" maxlength="2000" required><button>Comentar</button></form>';
+ box.innerHTML='<h3>Comentários</h3>'+(j.comentarios.length?j.comentarios.map(c=>'<p class="comentario"><strong>'+esc(c.name)+'</strong>: '+esc(c.body)+' <span class="data">'+esc(c.created_at.slice(0,10))+'</span>'+(c.proprio||j.produtor?' <button class="subtle" data-cdel="'+esc(c.id)+'">excluir</button>':'')+'</p>').join(''):'<p class="tiny2">Seja o primeiro a comentar. Tire dúvidas com o produtor nesta aula.</p>')+'<form class="f-comentario" id="f-comentario"><input class="dark" name="body" placeholder="Escreva um comentário" maxlength="2000" required><button>Comentar</button></form>';
  document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{await api('/membros/aula/'+encodeURIComponent(l.id)+'/comentarios','DELETE',{id:b.dataset.cdel});comentarios()});
  $('#f-comentario').onsubmit=async e=>{e.preventDefault();await api('/membros/aula/'+encodeURIComponent(l.id)+'/comentarios','POST',{body:e.target.body.value});comentarios()};
 }
