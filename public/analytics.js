@@ -13,7 +13,7 @@ function draw(result){
  const eligible=cs.filter(c=>c.lessons>0);
  const eligibleEnrollments=eligible.reduce((n,c)=>n+c.enrolled,0),completed=eligible.reduce((n,c)=>n+c.completed,0);
  $('#totals').innerHTML=
- metric('Matrículas',t.enrolled,'Soma por curso, não alunos únicos')+
+ metric('Matrículas',t.enrolled,'Soma por curso; não conta a sua conta de produtor')+
  metric('Conclusão',eligibleEnrollments?pct(completed,eligibleEnrollments)+'%':'—','Somente cursos com aulas')+
  metric('Atividade em 7 dias',t.active_7d,'Com atualização recente de progresso')+
  metric('Inativos há 7 dias',t.inactive_7d,'Já iniciaram; sem atualização recente');

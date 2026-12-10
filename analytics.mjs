@@ -3,7 +3,7 @@ const percentage=(part,total)=>total?Math.round(part*100/total):0;
 const ageMs=value=>{if(!value)return NaN;const s=String(value).trim().replace(' ','T');return Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(s)?s:s+'Z')};
 export function setupEducationAnalytics(db,{now=()=>Date.now()}={}){
  const courseQuery=db.prepare('SELECT id,title FROM courses WHERE owner_id=? ORDER BY title,id');
- const enrolledQuery=db.prepare('SELECT user_id FROM enrollments WHERE course_id=?');
+ const enrolledQuery=db.prepare('SELECT user_id FROM enrollments WHERE course_id=? AND user_id<>?');
  const lessonsQuery=db.prepare('SELECT l.id,l.title,m.title AS module_title,m.position AS module_position,l.position AS lesson_position FROM lessons l JOIN course_modules m ON l.module_id=m.id WHERE m.course_id=? ORDER BY m.position,m.id,l.position,l.id');
  const activityQuery=db.prepare('SELECT lp.user_id,lp.lesson_id,lp.completed,lp.position_seconds,lp.updated_at FROM lesson_progress lp JOIN lessons l ON l.id=lp.lesson_id JOIN course_modules m ON m.id=l.module_id JOIN enrollments e ON e.course_id=m.course_id AND e.user_id=lp.user_id WHERE m.course_id=?');
  return async(req,res,path,url,user)=>{
@@ -13,7 +13,7 @@ export function setupEducationAnalytics(db,{now=()=>Date.now()}={}){
   const all=courseQuery.all(user.id);
   if(selected&&!all.some(c=>c.id===selected))return send(res,403,{error:'Curso não encontrado ou sem permissão'});
   const courses=(selected?all.filter(c=>c.id===selected):all).map(c=>{
-   const members=enrolledQuery.all(c.id),memberIds=new Set(members.map(m=>m.user_id));
+   const members=enrolledQuery.all(c.id,user.id),memberIds=new Set(members.map(m=>m.user_id));
    const lessons=lessonsQuery.all(c.id),progress=activityQuery.all(c.id),byUser=new Map();
    for(const p of progress){if(!memberIds.has(p.user_id))continue;let map=byUser.get(p.user_id);if(!map){map=new Map();byUser.set(p.user_id,map)}map.set(p.lesson_id,p)}
    let startedStudents=0,completedStudents=0,active7d=0,inactive7d=0,continuedStudents=0;
@@ -51,7 +51,7 @@ export function setupEducationAnalytics(db,{now=()=>Date.now()}={}){
   });
   const totals=courses.reduce((a,c)=>{for(const k of ['enrolled','started','not_started','completed','active_7d','inactive_7d','continued'])a[k]+=c[k];return a},{enrolled:0,started:0,not_started:0,completed:0,active_7d:0,inactive_7d:0,continued:0});
   return send(res,200,{courses,totals,definitions:{
-   scope:'Matrículas por curso, não alunos únicos entre cursos.',
+   scope:'Matrículas de alunos por curso (a conta da produtora não entra nas contagens); não são alunos únicos entre cursos.',
    completion:'Todas as aulas do curso marcadas como concluídas / matrículas, somente cursos com aulas.',
    activity:'Acesso com ao menos uma atualização de progresso nos últimos 7 dias; não mede presença em vídeo.',
    inactivity:'Aluno com progresso salvo, mas sem atualizações nos últimos 7 dias; não comprova abandono.',

@@ -17,8 +17,7 @@ function fixture(){
 }
 test('educational KPIs: owner scope, completed, inactive, continuation and lesson funnel',async()=>{
  const {db,query}=fixture();
- try{
-  assert.equal((await query('/api/analytics/education',null)).status,401);
+ try{  assert.equal((await query('/api/analytics/education',null)).status,401);
   assert.equal((await query('/api/analytics/education?course_id=foreign','owner')).status,403);
   assert.equal((await query('/api/analytics/education?course_id=course','a')).status,403);
   const result=await query('/api/analytics/education?course_id=course','owner');
@@ -40,5 +39,10 @@ test('educational KPIs: owner scope, completed, inactive, continuation and lesso
   assert.equal(c.lesson_stats[1].started,1);
   assert.equal(c.lesson_stats[1].completion_rate,100);
   assert.equal((await query('/api/analytics/education','other')).body.courses[0].id,'foreign');
+  // MET-01: a matrícula da própria produtora não entra nas contagens (gestão e desempenho usam a mesma base)
+  db.exec("INSERT INTO enrollments VALUES('course','owner');INSERT INTO lesson_progress VALUES('owner','lesson1',1,50,'2026-11-28 10:00:00')");
+  const depois=await query('/api/analytics/education?course_id=course','owner');
+  assert.equal(depois.body.courses[0].enrolled,3,'produtora fora da contagem');
+  assert.equal(depois.body.courses[0].completed,1,'progresso da produtora não contamina');
  }finally{db.close()}
 });
