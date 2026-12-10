@@ -8,8 +8,9 @@ const semConteudo=l=>tiposAula(l).length===0;
 let selected=null,courseData=null,produtos=[],vinculos=[],aba='conteudo',filtro='todas',editando=null,sujo=false;
 const ABAS=[['conteudo','Conteúdo'],['config','Configurações'],['ofertas','Ofertas e acesso'],['previa','Prévia do aluno']];
 window.addEventListener('beforeunload',e=>{if(sujo){e.preventDefault();e.returnValue=''}});
-async function list(){try{const result=await call('/courses');$('#course-list').innerHTML=result.courses.length?result.courses.map(c=>'<div class="item"><strong>'+esc(c.title)+'</strong><p class="tiny">'+c.modules+' módulo(s)</p><button data-course="'+esc(c.id)+'">Organizar aulas</button></div>').join(''):'<p>Nenhum curso criado.</p>';document.querySelectorAll('[data-course]').forEach(b=>b.onclick=()=>openCourse(b.dataset.course));}catch(e){$('#course-list').innerHTML='<p class="error">Faça login no painel para gerenciar cursos.</p>'}}
+async function list(){try{const result=await call('/courses');$('#course-list').innerHTML=result.courses.length?result.courses.map(c=>'<div class="item"><strong>'+esc(c.title)+'</strong><p class="tiny">'+c.modules+' módulo(s)</p><button data-course="'+esc(c.id)+'">Editar</button></div>').join(''):'<p>Nenhum curso criado.</p>';document.querySelectorAll('[data-course]').forEach(b=>b.onclick=()=>openCourse(b.dataset.course));}catch(e){$('#course-list').innerHTML='<p class="error">Faça login no painel para gerenciar cursos.</p>'}}
 async function openCourse(id,manterAba=false){try{
+ const fold=$('#novo-curso-fold');if(fold)fold.open=false;
  const [st,pr,pc]=await Promise.all([call('/courses/'+id+'/structure'),call('/products'),call('/product-courses')]);
  courseData=st;produtos=pr.products;vinculos=pc.links;selected=id;sujo=false;
  if(!manterAba){aba='conteudo';editando=null}
@@ -137,4 +138,4 @@ function ligar(){
  document.querySelectorAll('[data-upload]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const file=f.querySelector('input[type=file]').files[0];if(!file)return;if(file.size>250*1024*1024||!['video/mp4','video/webm'].includes(file.type))return alertMsg('Use MP4/WebM de até 250 MB',true);const btn=f.querySelector('button');btn.disabled=true;btn.textContent='Enviando...';const progress=f.querySelector('[data-progress]');progress.textContent=' Enviando '+(file.size/1048576).toFixed(1)+' MB';try{const r=await fetch('/api/lessons/'+f.dataset.upload+'/upload',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':file.type},body:file});const data=await r.json();if(!r.ok)throw Error(data.error);await openCourse(selected,true);alertMsg('Vídeo enviado com sucesso!')}catch(x){alertMsg(x.message,true);btn.disabled=false;btn.textContent='Enviar vídeo'}});
 }
 $('#new-course').onsubmit=async e=>{e.preventDefault();const form=new FormData(e.target);try{const c=await call('/courses','POST',Object.fromEntries(form));e.target.reset();await list();await openCourse(c.id);alertMsg('Curso criado com sucesso!')}catch(x){alertMsg(x.message,true)}};
-list();
+list().then(()=>{const alvo=new URLSearchParams(location.search).get('curso');if(alvo&&document.querySelector('[data-course="'+CSS.escape(alvo)+'"]'))openCourse(alvo)});
