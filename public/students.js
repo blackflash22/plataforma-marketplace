@@ -24,7 +24,7 @@ function fichaHTML(d){
  if(d.enrollment.blocked)h.push('<p class="error" style="margin:8px 0">'+esc(d.enrollment.blocked)+'</p>');
  h.push('<p><strong>Última atividade:</strong> '+fmtDT(d.activity.last_seen)+(d.activity.last_lesson?' · última aula: '+esc(d.activity.last_lesson):'')+'</p>');
  h.push('<h4 style="margin:14px 0 6px">Origem do acesso (concessões)</h4>');
- h.push(d.grants.length?'<ul>'+d.grants.map(g=>'<li>'+esc(g.label)+' · '+fmtDT(g.created_at)+'</li>').join('')+'</ul>':'<p class="tiny">Nenhuma concessão registrada.</p>');
+ h.push(d.grants.length?'<ul>'+d.grants.map(g=>'<li>'+esc(g.label)+' · '+fmtDT(g.created_at)+(g.state&&g.state!=='active'?' · <strong>'+esc(g.state_label||g.state)+'</strong>'+(g.valid_until?' até '+esc(String(g.valid_until).slice(0,10)):'')+(g.state_reason?' ('+esc(g.state_reason)+')':''):'')+'</li>').join('')+'</ul>':'<p class="tiny">Nenhuma concessão registrada.</p>');
  h.push('<h4 style="margin:14px 0 6px">Pedidos deste aluno neste curso</h4>');
  h.push(d.orders.length?'<ul>'+d.orders.map(o=>'<li>'+esc(o.title)+' · '+money(o.amount_cents)+' · '+esc(statusLabel[o.status]||o.status)+' · '+fmtDT(o.created_at)+'</li>').join('')+'</ul>':'<p class="tiny">Nenhum pedido vinculado a este curso.</p>');
  h.push('<h4 style="margin:14px 0 6px">Atendimento (solicitações do aluno)</h4>');

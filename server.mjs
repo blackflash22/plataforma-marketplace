@@ -189,7 +189,7 @@ async function api(req,res,path,url){
 }
 const alunoHandler=setupAluno(db,{uid,hash,check,auth,json,body,email,validEmail,limit:(...a)=>security.limit(...a),limitKey:(...a)=>security.limitKey(...a),entitlements});
 const afiliadosHandler=setupAfiliados(db,{json,body});
-const painelHandler=setupPainel(db,{json,body});
+const painelHandler=setupPainel(db,{json,body,entitlements});
 const posvendaHandler=setupPosVenda(db,{json,body,registrarEmails:checkout2.registrarEmails,dispatch:(...a)=>integracoes.dispatch(...a)});
 const recuperacao=setupRecuperacao(db,{json,body,limit:(...a)=>security.limit(...a),dispatch:(...a)=>integracoes.dispatch(...a),mailer});
 const integracoes=setupIntegracoes(db,{json,body,limit:(...a)=>security.limit(...a)});

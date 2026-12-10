@@ -3,7 +3,7 @@ import {randomBytes} from 'node:crypto';
 const uid=()=>randomBytes(12).toString('hex');
 const addCol=(db,t,c,def)=>{if(!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(t))return;if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
 const imgOk=v=>/^\/[A-Za-z0-9\-._\/%]{1,300}$/.test(v);
-export function setupPainel(db,{json,body}){
+export function setupPainel(db,{json,body,entitlements}){
  addCol(db,'product_offers','image_url','TEXT');
  addCol(db,'products','checkout_title','TEXT');addCol(db,'products','checkout_message','TEXT');addCol(db,'products','checkout_button','TEXT');addCol(db,'products','thank_you','TEXT');
  addCol(db,'products','checkout_components','TEXT NOT NULL DEFAULT "{}"');
@@ -54,6 +54,23 @@ export function setupPainel(db,{json,body}){
     try{db.prepare('INSERT INTO product_bumps(product_id,bump_product_id,offer_id,custom_title,description,cta,show_image,position) VALUES(?,?,?,?,?,?,?,?)').run(p.id,bp.id,offId,ctitle||null,descr||null,cta||null,b.show_image?1:0,pos)}catch{return json(res,409,{error:'Este produto já é um adicional deste produto'})}
     return json(res,201,{ok:true})}
    if(m==='DELETE'&&id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});db.prepare('DELETE FROM product_bumps WHERE product_id=? AND bump_product_id=?').run(p.id,id);return json(res,200,{ok:true})}
+  }
+  if(rec==='grants'){
+   if(!entitlements)return json(res,500,{error:'Módulo de concessões indisponível'});
+   const cursoDono=cid=>db.prepare('SELECT * FROM courses WHERE id=? AND owner_id=?').get(String(cid||''),me.id);
+   if(m==='GET'){const c=cursoDono(url.searchParams.get('course_id'));if(!c)return json(res,403,{error:'Curso não encontrado ou sem permissão'});return json(res,200,{grants:db.prepare("SELECT g.user_id,u.name,u.email,g.source,g.source_id,COALESCE(g.state,'active') state,g.valid_until,g.state_reason,g.state_actor,g.created_at,g.updated_at FROM enrollment_grants g JOIN users u ON u.id=g.user_id WHERE g.course_id=? ORDER BY g.created_at DESC LIMIT 500").all(c.id)})}
+   if(m==='POST'&&!id){const b=await body(req),c=cursoDono(b.course_id);if(!c)return json(res,403,{error:'Curso não encontrado ou sem permissão'});const mail=String(b.email||'').trim().toLowerCase(),src=b.source==='scholarship'?'scholarship':'manual';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))return json(res,400,{error:'E-mail inválido'});
+    const st=db.prepare('SELECT id FROM users WHERE email=?').get(mail);if(!st)return json(res,404,{error:'Aluno precisa ter conta na plataforma (use o convite do curso para criar)'});
+    let vu=null;if(b.valid_until){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(b.valid_until)))return json(res,400,{error:'Vigência: use AAAA-MM-DD'});vu=String(b.valid_until)+' 23:59:59'}
+    db.prepare('INSERT OR IGNORE INTO enrollments(course_id,user_id) VALUES(?,?)').run(c.id,st.id);
+    db.prepare('UPDATE enrollments SET expires_at=? WHERE course_id=? AND user_id=?').run(vu,c.id,st.id);
+    db.prepare('INSERT OR IGNORE INTO enrollment_grants(course_id,user_id,source,source_id) VALUES(?,?,?,?)').run(c.id,st.id,src,me.id);
+    db.prepare("UPDATE enrollment_grants SET state='active',valid_until=?,state_actor=?,updated_at=datetime('now') WHERE course_id=? AND user_id=? AND source=? AND source_id=?").run(vu,me.id,c.id,st.id,src,me.id);
+    return json(res,201,{ok:true,notice:src==='scholarship'?'Bolsa integral concedida (sem cobrança)':'Acesso manual concedido'})}
+   if(m==='POST'&&id==='estado'){const b=await body(req),c=cursoDono(b.course_id);if(!c)return json(res,403,{error:'Curso não encontrado ou sem permissão'});
+    try{const r=entitlements.mudarEstadoGrant(c.id,String(b.user_id||''),String(b.source||''),String(b.source_id||''),String(b.state||''),{actor:me.email||me.id,reason:b.reason,validUntil:b.valid_until?String(b.valid_until)+' 23:59:59':null});return json(res,200,r)}
+    catch(e){return json(res,400,{error:e.message})}}
   }
   if(rec==='funil'){
    if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{steps:db.prepare('SELECT fs.id,fs.kind,fs.target_product_id,fs.offer_id,fs.discount_pct,fs.accept_text,fs.decline_text,fs.position,t.title target_title,t.price_cents target_price,(SELECT name FROM product_offers o WHERE o.id=fs.offer_id) offer_name,(SELECT price_cents FROM product_offers o WHERE o.id=fs.offer_id) offer_price FROM funnel_steps fs JOIN products t ON t.id=fs.target_product_id WHERE fs.product_id=? ORDER BY fs.position').all(p.id)})}

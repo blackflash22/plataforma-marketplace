@@ -62,8 +62,9 @@ export function setupLearning(db){
    if(!student)return respond(res,404,{error:'Aluno não encontrado'});
    const enrollment=db.prepare('SELECT expires_at FROM enrollments WHERE course_id=? AND user_id=?').get(cid,uid);
    if(!enrollment)return respond(res,404,{error:'Matrícula não encontrada neste curso'});
-   const grantLabels={payment:'Compra',producer_invite:'Convite do produtor',producer_demo:'Demonstração',group:'Grupo de alunos'};
-   const grants=db.prepare('SELECT source,source_id,created_at FROM enrollment_grants WHERE course_id=? AND user_id=? ORDER BY created_at').all(cid,uid).map(g=>({source:g.source,label:grantLabels[g.source]||g.source,created_at:g.created_at}));
+   const grantLabels={payment:'Compra',producer_invite:'Convite do produtor',producer_demo:'Demonstração',group:'Grupo de alunos',manual:'Concessão manual',scholarship:'Bolsa integral'};
+   const stateLabels={active:'ativa',grace:'em carência (atraso)',canceled:'cancelada, vale até o fim do período',revoked:'revogada',blocked:'bloqueada'};
+   const grants=db.prepare("SELECT source,source_id,COALESCE(state,'active') state,valid_until,state_reason,state_actor,created_at FROM enrollment_grants WHERE course_id=? AND user_id=? ORDER BY created_at").all(cid,uid).map(g=>({source:g.source,label:grantLabels[g.source]||g.source,state:g.state,state_label:stateLabels[g.state]||g.state,valid_until:g.valid_until,state_reason:g.state_reason,state_actor:g.state_actor,created_at:g.created_at}));
    const orders=db.prepare('SELECT o.id,o.status,o.amount_cents,o.created_at,p.title FROM orders o JOIN product_courses pc ON pc.product_id=o.product_id JOIN products p ON p.id=o.product_id WHERE pc.course_id=? AND o.buyer_email=? ORDER BY o.created_at DESC').all(cid,student.email);
    const lp=db.prepare('SELECT lp.updated_at,lp.position_seconds,lp.completed,l.title FROM lesson_progress lp JOIN lessons l ON l.id=lp.lesson_id JOIN course_modules m ON m.id=l.module_id WHERE m.course_id=? AND lp.user_id=?');
    const prog=lp.all(cid,uid);
