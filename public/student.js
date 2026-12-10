@@ -217,7 +217,6 @@ function drawLesson(){
  const ytfr=$('#yt-frame');if(ytfr)ytfr.addEventListener('load',()=>{try{ytfr.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'*')}catch{}});
  if(l.has_video||l.has_attachment)fetch('/api/lessons/'+l.id+'/midia').then(r=>r.ok?r.json():null).then(m=>{const v=$('#lesson-video');if(v&&m&&m.video)v.src=m.video;else if(v&&l.has_video)v.src='/api/lessons/'+l.id+'/video';const a=$('#material .anexo');if(a&&m&&m.anexo)a.href=m.anexo}).catch(()=>{const v=$('#lesson-video');if(v&&l.has_video)v.src='/api/lessons/'+l.id+'/video'});
  $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;
- if(!l.has_video&&!yt&&!done(l.id))saveProgress(l.id,0,true,true);
  const video=$('#lesson-video');
  if(video){
   tools.hidden=false;
