@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto';
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 async function body(req){let text='';for await(const chunk of req){text+=chunk;if(text.length>7000)throw Error('Conteúdo muito grande')}return JSON.parse(text||'{}')}
-const categories=new Set(['navegacao','video','acesso','financeiro','suporte','afiliados','outro']);
+const categories=new Set(['navegacao','video','acesso','financeiro','suporte','afiliados','outro','duvida_curso','problema_acesso','sugestao']);
 export function setupFeedback(db){
  db.exec('CREATE TABLE IF NOT EXISTS feedback(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),category TEXT NOT NULL,message TEXT NOT NULL,status TEXT NOT NULL DEFAULT "new",created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
  return async(req,res,user)=>{
@@ -15,7 +15,7 @@ export function setupFeedback(db){
    if(!categories.has(category)||message.length<12||message.length>1500)return send(res,400,{error:'Escolha um assunto e descreva sua sugestão entre 12 e 1.500 caracteres'});
    const id=randomBytes(12).toString('hex');
    db.prepare('INSERT INTO feedback(id,user_id,category,message) VALUES(?,?,?,?)').run(id,user.id,category,message);
-   return send(res,201,{id,status:'new',notice:'Sugestão registrada localmente. Ainda não há equipe de suporte ou SLA configurados.'});
+   return send(res,201,{id,status:'new',notice:'Solicitação registrada. Você acompanha o status nesta página.'});
   }
   return send(res,405,{error:'Método não permitido'});
  }

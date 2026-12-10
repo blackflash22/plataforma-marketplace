@@ -17,7 +17,10 @@ test('feedback exige login, valida conteúdo e exibe somente sugestões do dono'
  assert.equal((await request('GET',null,null)).code,401);
  assert.equal((await request('POST',{category:'invalid',message:'very useful request'},{id:'a'})).code,400);
  assert.equal((await request('POST',{category:'video',message:'Poder retomar o vídeo no minuto anterior'},{id:'a'})).code,201);
- assert.equal((await request('GET',null,{id:'a'})).payload.suggestions.length,1);
+ assert.equal((await request('POST',{category:'duvida_curso',message:'Não entendi o exercício da aula três'},{id:'a'})).code,201);
+ assert.equal((await request('POST',{category:'problema_acesso',message:'Paguei e o curso ainda não apareceu'},{id:'a'})).code,201);
+ assert.equal((await request('POST',{category:'sugestao',message:'Seria útil ter aplicativo para celular'},{id:'a'})).code,201);
+ assert.equal((await request('GET',null,{id:'a'})).payload.suggestions.length,4);
  assert.equal((await request('GET',null,{id:'b'})).payload.suggestions.length,0);
  db.close();
 });
