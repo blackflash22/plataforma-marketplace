@@ -21,11 +21,11 @@ Levantamento feito em modo leitura na conta da vendedora Andreia Macena (autoriz
 | Textos do checkout (título, mensagem, botão, obrigado) | feito |
 | Categoria e idioma dos e-mails | feito (por produto; envios simulados registrados no painel, sem envio real) |
 | Pagamento: cartão, boleto, Pix, parcelamento 12x, 2 cartões, Apple Pay | falta (depende de credenciais de PSP; fluxo Asaas sandbox preparado) |
-| Checkout com campos extras, versões de checkout | parcial: checkout único com componentes configuráveis (garantia, contagem, selo, depoimentos, FAQ, cor); sem campos extras nem múltiplas versões |
+| Checkout com campos extras, versões de checkout | feito: componentes configuráveis (garantia, contagem, selo, depoimentos, FAQ, cor) e versões nomeadas de checkout com publicação validada (10/12); campos extras seguem fora |
 | Página de obrigado e upsell 1 clique, order bump (até 5) | feito (obrigado com upsell de 1 clique e dados de suporte) |
 | Cupons | feito (aplicado no checkout) |
 | Pixels (Facebook, Google, TikTok e outros) | feito (8 provedores, dispara InitiateCheckout e Purchase na página de obrigado) |
-| Recuperação de vendas (carrinho, recusado, Pix não pago) | parcial: sessões de checkout, abandono em 30 min e e-mail recuperador simulado; recusado/Pix não pago dependem de PSP |
+| Recuperação de vendas (carrinho, recusado, Pix não pago) | feito no modo simulado (10/12): fila de jobs com dedupe por efeito/destinatário, cancelamento após aprovação, autorização de contato e retentativa com espera crescente; recusado/Pix não pago dependem de PSP |
 | Afiliados: links, comissão | feito (aprovação, comissão por oferta e relatório) |
 | Co-produção | feito |
 | Link de checkout por oferta | feito (?checkout=slug&offer=id pré-seleciona o plano) |
@@ -41,3 +41,12 @@ Levantamento feito em modo leitura na conta da vendedora Andreia Macena (autoriz
 - Saque registrado como simulado; transferência real exige conta bancária validada e PSP ativo.
 - E-mails (compra, recuperação, upsell) registrados no painel, sem envio real.
 - Tutor IA deixado de fora por depender de serviço pago.
+
+## Atualizações de 10/12 (leva B, aprovada pelo Ronaldo)
+- Checkout: parcelamento em até 12× exibido com acréscimo configurável, cupons com validade/limite, até 5 order bumps e funil upsell/downsell pós-compra.
+- Versões de checkout: salvar, nomear, pré-visualizar e publicar versões; publicação só avança com componentes válidos e preserva a última versão boa.
+- Acessos (grants): matrícula nunca é apagada — estados ativo/carência/cancelado/revogado/bloqueado com motivo e histórico; painel de grants e ficha do aluno.
+- Financeiro: ledger de partidas dobradas (recebível D+30, disponível, reservado, sacado), fechamento em zero por moeda, reembolso compensatório; sem backfill das vendas antigas (aguardando OK).
+- Robustez: idempotência no pedido demo (Idempotency-Key), outbox de webhooks com dedupe e inbox de eventos de pagamento com payload.
+- Membros: liberação/expiração de módulo por data civil no fuso do curso; certificado versionado com código persistente e verificação pública sem login; moderação de comentários (desligada por padrão).
+- UI: skeleton de carregamento, erro com tentar de novo, busca sem resultado com limpar filtro, nomes acessíveis e aria-live.
