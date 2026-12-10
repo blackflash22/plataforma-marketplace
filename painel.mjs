@@ -44,8 +44,14 @@ export function setupPainel(db,{json,body}){
    if(m==='DELETE'){db.prepare('DELETE FROM product_offers WHERE id=?').run(o.id);return json(res,200,{ok:true})}
   }
   if(rec==='bumps'){
-   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{bumps:db.prepare('SELECT bp.id,bp.title,bp.price_cents FROM product_bumps pb JOIN products bp ON bp.id=pb.bump_product_id WHERE pb.product_id=?').all(p.id)})}
-   if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me),bp=dono(b.bump_product_id,me);if(!p||!bp||p.id===bp.id)return json(res,400,{error:'Escolha dois produtos seus e diferentes'});if(db.prepare('SELECT COUNT(*) n FROM product_bumps WHERE product_id=?').get(p.id).n>=5)return json(res,400,{error:'Limite de 5 order bumps'});db.prepare('INSERT OR IGNORE INTO product_bumps(product_id,bump_product_id) VALUES(?,?)').run(p.id,bp.id);return json(res,201,{ok:true})}
+   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{bumps:db.prepare('SELECT pb.bump_product_id id,bp.title,bp.price_cents,bp.image_url,pb.offer_id,pb.custom_title,pb.description,pb.cta,pb.show_image,pb.position,(SELECT name FROM product_offers o WHERE o.id=pb.offer_id) offer_name,(SELECT price_cents FROM product_offers o WHERE o.id=pb.offer_id) offer_price FROM product_bumps pb JOIN products bp ON bp.id=pb.bump_product_id WHERE pb.product_id=? ORDER BY pb.position').all(p.id)})}
+   if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me),bp=dono(b.bump_product_id,me);if(!p||!bp||p.id===bp.id)return json(res,400,{error:'Escolha dois produtos seus e diferentes'});if(db.prepare('SELECT COUNT(*) n FROM product_bumps WHERE product_id=?').get(p.id).n>=5)return json(res,400,{error:'Limite de 5 order bumps'});
+    const offId=b.offer_id?String(b.offer_id):null;
+    if(offId&&!db.prepare('SELECT id FROM product_offers WHERE id=? AND product_id=?').get(offId,bp.id))return json(res,400,{error:'Oferta não pertence ao produto adicional'});
+    const ctitle=String(b.custom_title||'').trim().slice(0,80),descr=String(b.description||'').trim().slice(0,300),cta=String(b.cta||'').trim().slice(0,80);
+    const pos=db.prepare('SELECT COALESCE(MAX(position),-1)+1 n FROM product_bumps WHERE product_id=?').get(p.id).n;
+    try{db.prepare('INSERT INTO product_bumps(product_id,bump_product_id,offer_id,custom_title,description,cta,show_image,position) VALUES(?,?,?,?,?,?,?,?)').run(p.id,bp.id,offId,ctitle||null,descr||null,cta||null,b.show_image?1:0,pos)}catch{return json(res,409,{error:'Este produto já é um adicional deste produto'})}
+    return json(res,201,{ok:true})}
    if(m==='DELETE'&&id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});db.prepare('DELETE FROM product_bumps WHERE product_id=? AND bump_product_id=?').run(p.id,id);return json(res,200,{ok:true})}
   }
   if(rec==='config'){

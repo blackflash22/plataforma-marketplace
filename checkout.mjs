@@ -10,6 +10,7 @@ export function setupCheckout(db,{mailer=null}={}){
  addCol(db,'product_coupons','starts_at','TEXT');addCol(db,'product_coupons','ends_at','TEXT');addCol(db,'product_coupons','max_uses','INTEGER');addCol(db,'product_coupons','uses_count','INTEGER NOT NULL DEFAULT 0');
  db.exec('CREATE TABLE IF NOT EXISTS coupon_offers(coupon_id TEXT NOT NULL REFERENCES product_coupons(id),offer_id TEXT NOT NULL REFERENCES product_offers(id),PRIMARY KEY(coupon_id,offer_id))');
  db.exec('CREATE TABLE IF NOT EXISTS product_bumps(product_id TEXT NOT NULL REFERENCES products(id),bump_product_id TEXT NOT NULL REFERENCES products(id),PRIMARY KEY(product_id,bump_product_id))');
+ addCol(db,'product_bumps','offer_id','TEXT');addCol(db,'product_bumps','custom_title','TEXT');addCol(db,'product_bumps','description','TEXT');addCol(db,'product_bumps','cta','TEXT');addCol(db,'product_bumps','show_image','INTEGER NOT NULL DEFAULT 0');addCol(db,'product_bumps','position','INTEGER NOT NULL DEFAULT 0');
  db.exec('CREATE TABLE IF NOT EXISTS email_logs(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),order_id TEXT REFERENCES orders(id),recipient TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,language TEXT NOT NULL DEFAULT "pt-BR",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  db.exec('CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY,order_id TEXT NOT NULL REFERENCES orders(id),product_id TEXT NOT NULL REFERENCES products(id),buyer_email TEXT NOT NULL,billing TEXT NOT NULL,amount_cents INTEGER NOT NULL,status TEXT NOT NULL,next_charge_at TEXT,canceled_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  function precificar(p,b){
@@ -32,7 +33,7 @@ export function setupCheckout(db,{mailer=null}={}){
    discount=Math.round(base*c.percent_off/100);code=c.code;
   }
   let bump=0;const ids=Array.isArray(b.bump_ids)?b.bump_ids.slice(0,5).map(String):[];
-  for(const id of new Set(ids)){const r=db.prepare('SELECT bp.price_cents FROM product_bumps pb JOIN products bp ON bp.id=pb.bump_product_id WHERE pb.product_id=? AND pb.bump_product_id=?').get(p.id,id);if(!r)return {error:'Order bump inválido'};bump+=r.price_cents}
+  for(const id of new Set(ids)){const r=db.prepare('SELECT pb.offer_id,bp.price_cents FROM product_bumps pb JOIN products bp ON bp.id=pb.bump_product_id WHERE pb.product_id=? AND pb.bump_product_id=?').get(p.id,id);if(!r)return {error:'Order bump inválido'};if(r.offer_id){const o=db.prepare('SELECT price_cents FROM product_offers WHERE id=?').get(r.offer_id);bump+=o?o.price_cents:r.price_cents}else bump+=r.price_cents}
   const amount=base-discount+bump;if(amount<100)return {error:'Valor final inválido'};
   return {amount,offer,billing:offer?offer.billing:'unico',code,discount,bump};
  }

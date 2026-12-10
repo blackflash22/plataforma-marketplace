@@ -11,7 +11,7 @@ function base(){
  db.prepare('INSERT INTO products VALUES(?,?)').run('p1',4990);db.prepare('INSERT INTO products VALUES(?,?)').run('b1',1000);
  db.prepare('INSERT INTO product_offers VALUES(?,?,?,?,?)').run('o1','p1','Anual',30000,'anual');
  db.prepare('INSERT INTO product_coupons VALUES(?,?,?,?,?)').run('c1','p1','OFF15',15,1);db.prepare('INSERT INTO product_coupons VALUES(?,?,?,?,?)').run('c2','p1','OFF',50,0);
- const c=setupCheckout(db);db.prepare('INSERT INTO product_bumps VALUES(?,?)').run('p1','b1');return {db,c};
+ const c=setupCheckout(db);db.prepare('INSERT INTO product_bumps(product_id,bump_product_id) VALUES(?,?)').run('p1','b1');return {db,c};
 }
 test('preço da oferta, cupom ativo e order bump',()=>{
  const {c}=base(),p={id:'p1',price_cents:4990};
@@ -89,4 +89,11 @@ test('cupom: vigência, escopo por oferta e limite de usos atômico',()=>{
  assert.ok(!c.consumirCupom(p,'LIMITADO')); // esgotou no limite atômico
  assert.equal(c.precificar(p,{coupon:'LIMITADO'}).error,'Cupom esgotado');
  assert.ok(c.consumirCupom(p,null)); // sem cupom não bloqueia
+});
+test('order bump com oferta cobra o preço da oferta; sem oferta, o preço base',()=>{
+ const {db,c}=base(),p={id:'p1',price_cents:4990};
+ db.prepare("INSERT INTO product_offers VALUES('ob1','b1','Bump Black',700,'unico')").run();
+ assert.equal(c.precificar(p,{bump_ids:['b1']}).amount,5990); // 4990 + 1000 (preço base do b1)
+ db.prepare("UPDATE product_bumps SET offer_id='ob1' WHERE product_id='p1' AND bump_product_id='b1'").run();
+ assert.equal(c.precificar(p,{bump_ids:['b1']}).amount,5690); // 4990 + 700 (oferta do bump)
 });
