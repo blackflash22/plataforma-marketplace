@@ -17,7 +17,7 @@ async function openCourse(id,manterAba=false){try{
  render();
 }catch(e){alertMsg(e.message,true)}}
 const moveBtn=(id,dir,kind)=>'<button type="button" class="subtle" title="Mover '+(kind==='mod'?'módulo':'aula')+'" data-move="'+kind+':'+dir+':'+esc(id)+'">'+(dir<0?'↑':'↓')+'</button>';
-const delBtn=(id,kind,rotulo)=>'<button type="button" class="subtle" data-del="'+kind+':'+esc(id)+'">'+(rotulo||'Excluir')+'</button>';
+const delBtn=(id,kind,rotulo,nome)=>'<button type="button" class="subtle" data-del="'+kind+':'+esc(id)+'"'+(nome?' data-nome="'+esc(nome)+'"':'')+'>'+(rotulo||'Excluir')+'</button>';
 const tagStatus=l=>'<span class="tag" style="'+(l.status==='draft'?'color:#b8860b':'color:#0b8a5c')+'">'+(l.status==='draft'?'Rascunho · alunos não veem':'Publicada')+'</span>';
 function render(){
  const {course,modules,owner}=courseData;
@@ -26,11 +26,11 @@ function render(){
   modules.forEach(m=>{html+='<div class="item"><h3>'+esc(m.title)+'</h3>'+m.lessons.map(l=>{const tipos=tiposAula(l);return '<p>'+esc(l.title)+' <span class="tag">'+(tipos.length?tipos.join(' + '):'Sem conteúdo')+'</span></p>'}).join('')+'</div>'});
   $('#editor').innerHTML=html;return;
  }
- const todas=modules.flatMap(m=>m.lessons),pub=todas.filter(l=>l.status!=='draft'),pend=pub.filter(semConteudo);
+ const todas=modules.flatMap(m=>m.lessons.map(l=>({...l,modTitle:m.title}))),pub=todas.filter(l=>l.status!=='draft'),pend=pub.filter(semConteudo);
  let html='<h2 style="margin-bottom:2px">'+esc(course.title)+'</h2>'
   +'<nav class="tabbar" id="abas">'+ABAS.map(a=>'<button type="button" data-aba="'+a[0]+'" class="'+(aba===a[0]?'on':'')+'">'+a[1]+'</button>').join('')+'</nav>';
  if(aba==='conteudo'){
-  html+='<div class="item"><strong>Checklist de publicação</strong><p class="tiny" style="margin-top:6px">'+pub.length+' publicada(s) · '+(todas.length-pub.length)+' rascunho(s) · '+pend.length+' publicada(s) sem conteúdo</p>'+(pend.length?'<p class="tiny" style="color:#b8860b;margin-top:4px">O aluno vê estas aulas na lista, mas elas não têm vídeo, texto nem material: '+esc(pend.map(l=>l.title).join(' · '))+'</p>':'<p class="tiny" style="margin-top:4px">Tudo que está publicado tem conteúdo.</p>')+'</div>';
+  html+='<div class="item"><strong>Checklist de publicação</strong><p class="tiny" style="margin-top:6px">'+pub.length+' publicada(s) · '+(todas.length-pub.length)+' rascunho(s) · '+pend.length+' publicada(s) sem conteúdo</p>'+(pend.length?'<details class="pend-resumo" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:#b8860b">'+pend.length+' aula(s) sem conteúdo · Revisar</summary><ul style="list-style:none;padding:0;margin:10px 0 0">'+pend.map(l=>'<li style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)"><span class="tiny">'+esc(l.modTitle)+' · <strong>'+esc(l.title)+'</strong></span><button type="button" class="subtle" data-edit="'+esc(l.id)+'">Abrir edição</button></li>').join('')+'</ul></details>':'<p class="tiny" style="margin-top:4px">Tudo que está publicado tem conteúdo.</p>')+'</div>';
   html+='<div class="flex" style="margin:4px 0 6px"><input id="busca" placeholder="Buscar aula por nome" maxlength="120" style="flex:1"><button type="button" class="subtle" id="limpar-busca">Limpar</button></div>';
   html+='<div class="flex" style="margin:0 0 12px">'+[['todas','Todas'],['publicadas','Publicadas'],['rascunhos','Rascunhos'],['pendencias','Com pendências']].map(p=>'<button type="button" class="'+(filtro===p[0]?'alt':'subtle')+'" data-filtro="'+p[0]+'">'+p[1]+'</button>').join('')+'</div>';
   html+='<form id="new-module"><label>Novo módulo</label><div class="flex"><input name="title" placeholder="Ex.: Módulo 1: Introdução" required minlength="2" style="flex:1"><button>Adicionar módulo</button></div></form>';
@@ -46,7 +46,7 @@ function render(){
    if(filtro!=='todas'&&!visiveis.length)return;
    const aberto=mi===0||filtro!=='todas'||editando&&m.lessons.some(l=>l.id===editando);
    html+='<details class="item" data-mod-d'+(aberto?' open':'')+'><summary style="cursor:pointer"><strong>'+esc(m.title)+'</strong> <span class="tiny">'+m.lessons.length+' aula(s)</span></summary>';
-   html+='<div class="flex" style="margin:8px 0"><input class="md-ren" data-ren="mod:'+esc(m.id)+'" value="'+esc(m.title)+'" maxlength="120" style="flex:1" data-sujo><input type="number" min="0" max="3650" class="md-drip" data-drip="'+esc(m.id)+'" value="'+(m.unlock_days||0)+'" title="Liberação gradual: dias após a matrícula para este módulo ficar disponível (0 = imediato)" style="width:92px"><button type="button" class="alt" data-save="mod:'+esc(m.id)+'">Salvar módulo</button>'+(mi>0?moveBtn(m.id,-1,'mod'):'')+(mi<modules.length-1?moveBtn(m.id,1,'mod'):'')+delBtn(m.id,'mod','Excluir módulo')+'</div>';
+   html+='<div class="flex" style="margin:8px 0"><input class="md-ren" data-ren="mod:'+esc(m.id)+'" value="'+esc(m.title)+'" maxlength="120" style="flex:1" data-sujo><input type="number" min="0" max="3650" class="md-drip" data-drip="'+esc(m.id)+'" value="'+(m.unlock_days||0)+'" title="Liberação gradual: dias após a matrícula para este módulo ficar disponível (0 = imediato)" style="width:92px"><button type="button" class="alt" data-save="mod:'+esc(m.id)+'">Salvar módulo</button>'+(mi>0?moveBtn(m.id,-1,'mod'):'')+(mi<modules.length-1?moveBtn(m.id,1,'mod'):'')+delBtn(m.id,'mod','Excluir módulo',m.title)+'</div>';
    html+='<form data-module="'+esc(m.id)+'" class="flex" style="margin:0 0 10px"><input name="title" required minlength="2" placeholder="Nome da nova aula" style="flex:1"><input name="youtube_url" placeholder="Link do YouTube (opcional)" maxlength="300" style="flex:1"><button>Adicionar aula</button></form>';
    visiveis.forEach(l=>{
     const vazia=semConteudo(l),pendente=vazia&&l.status!=='draft';
@@ -56,7 +56,8 @@ function render(){
      const li=m.lessons.findIndex(x=>x.id===l.id);
      html+='<div class="inline-box" data-sujo-box><p class="tiny" style="margin-top:0">Editando uma aula por vez — curso <strong>'+esc(course.title)+'</strong> · módulo <strong>'+esc(m.title)+'</strong></p>'
       +'<div class="flex"><input class="al-t" data-ren="aula:'+esc(l.id)+'" value="'+esc(l.title)+'" maxlength="120" style="flex:1" data-sujo><input class="al-y" id="yt-'+esc(l.id)+'" value="'+esc(l.youtube_url||'')+'" placeholder="Link do YouTube" maxlength="300" style="flex:1" data-sujo></div>'
-      +'<div class="flex" style="margin-top:8px"><button type="button" class="alt" data-save="aula:'+esc(l.id)+'">Salvar aula</button>'+(ordenavel&&li>0?moveBtn(l.id,-1,'aula'):'')+(ordenavel&&li<m.lessons.length-1?moveBtn(l.id,1,'aula'):'')+'<button type="button" class="alt" data-pub="'+esc(l.id)+'" data-st="'+esc(l.status||'published')+'">'+(l.status==='draft'?'Publicar':'Despublicar')+'</button>'+delBtn(l.id,'aula','Excluir aula')+'<button type="button" class="subtle" data-cancel>Descartar alterações</button></div>'
+      +'<div class="flex" style="margin-top:8px"><button type="button" class="btn" data-save="aula:'+esc(l.id)+'">Salvar aula</button>'+(ordenavel&&li>0?moveBtn(l.id,-1,'aula'):'')+(ordenavel&&li<m.lessons.length-1?moveBtn(l.id,1,'aula'):'')+'</div>'
+      +'<div class="flex" style="margin-top:6px"><button type="button" class="alt" data-pub="'+esc(l.id)+'" data-st="'+esc(l.status||'published')+'">'+(l.status==='draft'?'Publicar':'Despublicar')+'</button><button type="button" class="subtle" data-cancel>Descartar alterações</button>'+delBtn(l.id,'aula','Excluir aula',l.title)+'</div>'
       +'<p class="tiny" data-dirty-hint style="display:none;color:#b8860b">Alterações não salvas.</p>';
      if(l.has_video)html+='<video controls preload="metadata" style="width:100%;max-height:420px;margin-top:12px;border-radius:12px" src="/api/lessons/'+esc(l.id)+'/video"></video>';
      html+='<form data-upload="'+esc(l.id)+'" style="margin-top:10px"><label>Enviar vídeo MP4 ou WebM (máximo 250 MB)</label><input type="file" accept="video/mp4,video/webm" required><button style="margin-top:10px">Enviar vídeo</button><span class="tiny" data-progress="'+esc(l.id)+'"></span></form>';
@@ -131,7 +132,7 @@ function ligar(){
   }catch(x){alertMsg(x.message,true)}
  });
  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-  if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Confirmar exclusão';b.style.color='#b00020';return}
+  if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Confirmar exclusão'+(b.dataset.nome?' de "'+(b.dataset.nome.length>40?b.dataset.nome.slice(0,40)+'…':b.dataset.nome)+'"':'');b.style.color='#b00020';return}
   const [kind,id]=b.dataset.del.split(':');
   try{await call('/'+(kind==='mod'?'modules':'lessons')+'/'+id,'DELETE');if(editando===id)editando=null;await openCourse(selected,true);alertMsg(kind==='mod'?'Módulo excluído (aulas e vídeos junto)':'Aula excluída')}catch(x){alertMsg(x.message,true)}
  });
