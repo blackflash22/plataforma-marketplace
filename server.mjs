@@ -58,7 +58,8 @@ try{db.exec('ALTER TABLE products ADD COLUMN statement_descriptor TEXT NOT NULL 
 try{db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0')}catch{}
 try{db.exec('ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0')}catch{}
 
-const entitlements=setupEntitlements(db);
+let financeiroRef=null;
+const entitlements=setupEntitlements(db,{onPaid:o=>{if(financeiroRef)financeiroRef.vendaPaga(o.product_id?db.prepare('SELECT owner_id FROM products WHERE id=?').get(o.product_id)?.owner_id:null,o.id,o.producer_net_cents)}});
 const asaas=createAsaasGateway(db,entitlements);
 const cielo=createCieloGateway(db);
 const feedbackHandler=setupFeedback(db);
@@ -196,6 +197,7 @@ const integracoes=setupIntegracoes(db,{json,body,limit:(...a)=>security.limit(..
 const membrosHandler=setupMembros(db,{uid,json,body,limit:(...a)=>security.limit(...a)});
 const gruposHandler=setupGrupos(db,{uid,json,body});
 const financeiroHandler=setupFinanceiro(db,{uid,json,body,limit:(...a)=>security.limit(...a)});
+financeiroRef=financeiroHandler;
 const colaboradoresHandler=setupColaboradores(db,{uid,json,body});
 const imagensHandler=setupImagens(db,{dir:join(dataDir,'images'),json,limit:(...a)=>security.limit(...a)});
 const marcaHandler=setupMarca(db,{dir:join(dataDir,'brand'),json});

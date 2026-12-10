@@ -3,7 +3,7 @@ import {randomBytes} from 'node:crypto';
 // Nunca exponha applyVerifiedPayment diretamente como uma rota HTTP.
 // A integração do PSP deve validar assinatura, origem, valor, moeda e estado
 // da cobrança com o provedor ANTES de chamar esta função.
-export function setupEntitlements(db){
+export function setupEntitlements(db,hooks={}){
  try{db.exec('ALTER TABLE products ADD COLUMN duration_days INTEGER')}catch{}
  db.exec('CREATE TABLE IF NOT EXISTS product_courses(product_id TEXT NOT NULL REFERENCES products(id),course_id TEXT NOT NULL REFERENCES courses(id),PRIMARY KEY(product_id,course_id))');
  db.exec('CREATE TABLE IF NOT EXISTS offer_courses(offer_id TEXT NOT NULL,course_id TEXT NOT NULL,PRIMARY KEY(offer_id,course_id))');
@@ -87,6 +87,7 @@ export function setupEntitlements(db){
     }
    }
    db.exec('COMMIT');
+   try{if(hooks.onPaid)hooks.onPaid(order)}catch(e){console.info('[entitlements] hook onPaid: '+e.message)}
    return {duplicate:false,granted,buyerRegistered:!!buyer};
   }catch(err){db.exec('ROLLBACK');throw err;}
  }
