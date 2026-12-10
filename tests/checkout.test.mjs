@@ -59,3 +59,16 @@ test('parcelamento: mensal não parcela; à vista/anual parcelam com validação
  // mensal ignora parcelas mesmo se o cliente mandar n>1
  assert.deepEqual(c.aplicarParcelamento({amount:5990,billing:'mensal'},12),{total:5990,n:1,cada:5990});
 });
+test('configs de pagamento do produto: métodos, repetir e-mail, endereço e Instagram',()=>{
+ const {c}=base();
+ const p={id:'p1',pay_methods:'["pix"]',repeat_email:1,collect_address:1,collect_instagram:1};
+ assert.deepEqual(c.metodosPagamento(p),['pix']);
+ assert.deepEqual(c.metodosPagamento({pay_methods:'lixo'}),['cartao','pix']);
+ assert.equal(c.validarComprador(p,{payment_method:'cartao'}),'Forma de pagamento indisponível para este produto');
+ assert.equal(c.validarComprador(p,{payment_method:'pix',buyer_email:'a@b.com',buyer_email2:'a@c.com'}),'Os e-mails informados não conferem');
+ assert.equal(c.validarComprador(p,{payment_method:'pix',buyer_email:'a@b.com',buyer_email2:'A@b.com'}),'Endereço incompleto: preencha todos os campos');
+ assert.ok(c.validarComprador(p,{payment_method:'pix',buyer_email:'a@b.com',buyer_email2:'a@b.com',address_cep:'01001-000',address_street:'Rua X',address_number:'10',address_city:'SP',address_state:'SP'})==='Informe seu Instagram');
+ assert.equal(c.validarComprador(p,{payment_method:'pix',buyer_email:'a@b.com',buyer_email2:'a@b.com',address_cep:'01001-000',address_street:'Rua X',address_number:'10',address_city:'SP',address_state:'SP',instagram:'@maria'}),null);
+ // produto sem configs: comportamento antigo
+ assert.equal(c.validarComprador({id:'p1'},{}),null);
+});
