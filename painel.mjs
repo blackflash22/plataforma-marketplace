@@ -10,6 +10,7 @@ export function setupPainel(db,{json,body}){
  addCol(db,'products','email_language','TEXT NOT NULL DEFAULT "pt-BR"');addCol(db,'products','email_category','TEXT NOT NULL DEFAULT "padrao"');
  addCol(db,'product_coupons','starts_at','TEXT');addCol(db,'product_coupons','ends_at','TEXT');addCol(db,'product_coupons','max_uses','INTEGER');addCol(db,'product_coupons','uses_count','INTEGER NOT NULL DEFAULT 0');
  db.exec('CREATE TABLE IF NOT EXISTS coupon_offers(coupon_id TEXT NOT NULL,offer_id TEXT NOT NULL,PRIMARY KEY(coupon_id,offer_id))');
+ db.exec("CREATE TABLE IF NOT EXISTS funnel_steps(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),kind TEXT NOT NULL CHECK(kind IN('upsell','downsell')),target_product_id TEXT NOT NULL REFERENCES products(id),offer_id TEXT,discount_pct INTEGER NOT NULL DEFAULT 0,accept_text TEXT,decline_text TEXT,position INTEGER NOT NULL DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(product_id,position))");
  const dono=(pid,u)=>db.prepare('SELECT * FROM products WHERE id=? AND owner_id=?').get(String(pid||''),u.id);
  return async function painel(req,res,path,me){
   if(!me)return json(res,401,{error:'Login necessário'});
@@ -53,6 +54,18 @@ export function setupPainel(db,{json,body}){
     try{db.prepare('INSERT INTO product_bumps(product_id,bump_product_id,offer_id,custom_title,description,cta,show_image,position) VALUES(?,?,?,?,?,?,?,?)').run(p.id,bp.id,offId,ctitle||null,descr||null,cta||null,b.show_image?1:0,pos)}catch{return json(res,409,{error:'Este produto já é um adicional deste produto'})}
     return json(res,201,{ok:true})}
    if(m==='DELETE'&&id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});db.prepare('DELETE FROM product_bumps WHERE product_id=? AND bump_product_id=?').run(p.id,id);return json(res,200,{ok:true})}
+  }
+  if(rec==='funil'){
+   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{steps:db.prepare('SELECT fs.id,fs.kind,fs.target_product_id,fs.offer_id,fs.discount_pct,fs.accept_text,fs.decline_text,fs.position,t.title target_title,t.price_cents target_price,(SELECT name FROM product_offers o WHERE o.id=fs.offer_id) offer_name,(SELECT price_cents FROM product_offers o WHERE o.id=fs.offer_id) offer_price FROM funnel_steps fs JOIN products t ON t.id=fs.target_product_id WHERE fs.product_id=? ORDER BY fs.position').all(p.id)})}
+   if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me),t=dono(b.target_product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});if(!t||t.id===p.id)return json(res,400,{error:'Escolha outro produto seu como destino do passo'});const kind=b.kind==='downsell'?'downsell':'upsell';if(db.prepare('SELECT COUNT(*) n FROM funnel_steps WHERE product_id=?').get(p.id).n>=10)return json(res,400,{error:'Limite de 10 passos no funil'});
+    const disc=Number(b.discount_pct||0);if(!Number.isInteger(disc)||disc<0||disc>90)return json(res,400,{error:'Desconto do passo: 0 a 90%'});
+    const offId=b.offer_id?String(b.offer_id):null;
+    if(offId&&!db.prepare('SELECT id FROM product_offers WHERE id=? AND product_id=?').get(offId,t.id))return json(res,400,{error:'Oferta não pertence ao produto de destino'});
+    const at=String(b.accept_text||'').trim().slice(0,120),dt=String(b.decline_text||'').trim().slice(0,120);
+    const pos=db.prepare('SELECT COALESCE(MAX(position),-1)+1 n FROM funnel_steps WHERE product_id=?').get(p.id).n;
+    db.prepare('INSERT INTO funnel_steps(id,product_id,kind,target_product_id,offer_id,discount_pct,accept_text,decline_text,position) VALUES(?,?,?,?,?,?,?,?,?)').run(uid(),p.id,kind,t.id,offId,disc,at||null,dt||null,pos);
+    return json(res,201,{ok:true})}
+   if(m==='DELETE'&&id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});db.prepare('DELETE FROM funnel_steps WHERE product_id=? AND id=?').run(p.id,id);return json(res,200,{ok:true})}
   }
   if(rec==='config'){
    const validarComponentes=c=>{
