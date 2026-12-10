@@ -200,7 +200,7 @@ hr{border:0;border-top:1px solid #e5ebef;margin:22px 0}
 .ck-total{display:flex;justify-content:space-between;align-items:baseline;padding:16px 2px 4px;border-top:1px solid rgba(255,255,255,.08);margin-top:16px}
 .ck-total span{color:#9fb0c3;font-size:13px}
 .ck-total b{font-family:var(--font-display);font-size:24px;color:#fff;letter-spacing:-.5px}
-.checkout-card #buy label{display:block;margin:14px 0 6px;font-size:13px}
+.checkout-card #buy>label{display:block;margin:14px 0 6px;font-size:13px}
 .ck-cupom-toggle{background:none;border:0;color:#7d8ea0;font-size:12.5px;cursor:pointer;padding:0;margin-top:14px;text-decoration:underline}
 .ck-cupom-toggle:hover{color:var(--lime)}
 .checkout-card #buy .wide{margin-top:18px}
