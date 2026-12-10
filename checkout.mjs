@@ -2,11 +2,13 @@
 import {randomBytes} from 'node:crypto';
 import {tabelaParcelas,opcaoParcela} from './parcelas.mjs';
 const uid=()=>randomBytes(12).toString('hex');
-const addCol=(db,t,c,def)=>{if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
+const addCol=(db,t,c,def)=>{if(!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(t))return;if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
 export function setupCheckout(db,{mailer=null}={}){
  addCol(db,'orders','offer_name','TEXT');addCol(db,'orders','billing','TEXT');addCol(db,'orders','coupon_code','TEXT');addCol(db,'orders','discount_cents','INTEGER NOT NULL DEFAULT 0');addCol(db,'orders','bump_cents','INTEGER NOT NULL DEFAULT 0');
  addCol(db,'orders','installments_n','INTEGER NOT NULL DEFAULT 1');addCol(db,'orders','installment_cents','INTEGER');addCol(db,'orders','payment_method','TEXT');
  addCol(db,'orders','buyer_address','TEXT');addCol(db,'orders','buyer_instagram','TEXT');
+ addCol(db,'product_coupons','starts_at','TEXT');addCol(db,'product_coupons','ends_at','TEXT');addCol(db,'product_coupons','max_uses','INTEGER');addCol(db,'product_coupons','uses_count','INTEGER NOT NULL DEFAULT 0');
+ db.exec('CREATE TABLE IF NOT EXISTS coupon_offers(coupon_id TEXT NOT NULL REFERENCES product_coupons(id),offer_id TEXT NOT NULL REFERENCES product_offers(id),PRIMARY KEY(coupon_id,offer_id))');
  db.exec('CREATE TABLE IF NOT EXISTS product_bumps(product_id TEXT NOT NULL REFERENCES products(id),bump_product_id TEXT NOT NULL REFERENCES products(id),PRIMARY KEY(product_id,bump_product_id))');
  db.exec('CREATE TABLE IF NOT EXISTS email_logs(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),order_id TEXT REFERENCES orders(id),recipient TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,language TEXT NOT NULL DEFAULT "pt-BR",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  db.exec('CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY,order_id TEXT NOT NULL REFERENCES orders(id),product_id TEXT NOT NULL REFERENCES products(id),buyer_email TEXT NOT NULL,billing TEXT NOT NULL,amount_cents INTEGER NOT NULL,status TEXT NOT NULL,next_charge_at TEXT,canceled_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
@@ -21,6 +23,12 @@ export function setupCheckout(db,{mailer=null}={}){
   if(raw){
    const c=db.prepare('SELECT * FROM product_coupons WHERE product_id=? AND code=?').get(p.id,raw);
    if(!c||!c.active)return {error:'Cupom inválido ou inativo'};
+   const agora=new Date().toISOString();
+   if(c.starts_at&&agora<c.starts_at)return {error:'Cupom fora da vigência'};
+   if(c.ends_at&&agora>c.ends_at)return {error:'Este cupom expirou'};
+   if(c.max_uses!==null&&c.max_uses!==undefined&&c.uses_count>=c.max_uses)return {error:'Cupom esgotado'};
+   const esc=db.prepare('SELECT offer_id FROM coupon_offers WHERE coupon_id=?').all(c.id);
+   if(esc.length&&(!offer||!esc.some(r=>r.offer_id===offer.id)))return {error:'Cupom não vale para esta oferta'};
    discount=Math.round(base*c.percent_off/100);code=c.code;
   }
   let bump=0;const ids=Array.isArray(b.bump_ids)?b.bump_ids.slice(0,5).map(String):[];
@@ -49,6 +57,11 @@ export function setupCheckout(db,{mailer=null}={}){
    if(real)mailer.send({to,subject,text:body}).then(r=>{if(!r.ok)console.info('[e-mail] '+kind+' para '+to+' falhou: '+r.error)});
   }
  }
+ // Consome um uso do cupom de forma atômica (limite de usos com reserva concorrente).
+ function consumirCupom(p,code){
+  if(!code)return true;
+  return db.prepare('UPDATE product_coupons SET uses_count=uses_count+1 WHERE product_id=? AND code=? AND active=1 AND (max_uses IS NULL OR uses_count<max_uses)').run(p.id,code).changes>0;
+ }
  // Formas de pagamento habilitadas no produto (padrão: cartão e Pix).
  function metodosPagamento(p){
   try{const a=JSON.parse(p.pay_methods||'');if(Array.isArray(a)){const v=a.filter(x=>['cartao','pix','boleto'].includes(x));if(v.length)return v}}catch{}
@@ -76,5 +89,5 @@ export function setupCheckout(db,{mailer=null}={}){
   if(!op)return {error:'Número de parcelas indisponível para este valor'};
   return {total:op.total,n:op.n,cada:op.cada};
  }
- return {precificar,cotarParcelas,aplicarParcelamento,metodosPagamento,validarComprador,registrarAssinatura,registrarEmails};
+ return {precificar,cotarParcelas,aplicarParcelamento,metodosPagamento,validarComprador,consumirCupom,registrarAssinatura,registrarEmails};
 }

@@ -1,23 +1,39 @@
 // Telas do produtor: cupons, ofertas, order bumps, assinaturas, relatórios, textos do checkout e e-mails simulados.
 import {randomBytes} from 'node:crypto';
 const uid=()=>randomBytes(12).toString('hex');
-const addCol=(db,t,c,def)=>{if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
+const addCol=(db,t,c,def)=>{if(!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(t))return;if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
 const imgOk=v=>/^\/[A-Za-z0-9\-._\/%]{1,300}$/.test(v);
 export function setupPainel(db,{json,body}){
  addCol(db,'product_offers','image_url','TEXT');
  addCol(db,'products','checkout_title','TEXT');addCol(db,'products','checkout_message','TEXT');addCol(db,'products','checkout_button','TEXT');addCol(db,'products','thank_you','TEXT');
  addCol(db,'products','checkout_components','TEXT NOT NULL DEFAULT "{}"');
  addCol(db,'products','email_language','TEXT NOT NULL DEFAULT "pt-BR"');addCol(db,'products','email_category','TEXT NOT NULL DEFAULT "padrao"');
+ addCol(db,'product_coupons','starts_at','TEXT');addCol(db,'product_coupons','ends_at','TEXT');addCol(db,'product_coupons','max_uses','INTEGER');addCol(db,'product_coupons','uses_count','INTEGER NOT NULL DEFAULT 0');
+ db.exec('CREATE TABLE IF NOT EXISTS coupon_offers(coupon_id TEXT NOT NULL,offer_id TEXT NOT NULL,PRIMARY KEY(coupon_id,offer_id))');
  const dono=(pid,u)=>db.prepare('SELECT * FROM products WHERE id=? AND owner_id=?').get(String(pid||''),u.id);
  return async function painel(req,res,path,me){
   if(!me)return json(res,401,{error:'Login necessário'});
   const m=req.method,url=new URL(req.url,'http://x'),parts=path.split('/').filter(Boolean),rec=parts[2],id=parts[3];
   if(rec==='cupons'){
-   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{cupons:db.prepare('SELECT id,code,percent_off,active FROM product_coupons WHERE product_id=? ORDER BY code').all(p.id)})}
-   if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const code=String(b.code||'').trim().toUpperCase(),pct=Number(b.percent_off);if(!/^[A-Z0-9_-]{3,40}$/.test(code)||!Number.isInteger(pct)||pct<1||pct>90)return json(res,400,{error:'Código (3 a 40 letras/números) e desconto de 1 a 90%'});if(db.prepare('SELECT COUNT(*) n FROM product_coupons WHERE product_id=?').get(p.id).n>=50)return json(res,400,{error:'Limite de 50 cupons'});try{db.prepare('INSERT INTO product_coupons(id,product_id,code,percent_off,active) VALUES(?,?,?,?,1)').run(uid(),p.id,code,pct)}catch{return json(res,409,{error:'Código já existe neste produto'})}return json(res,201,{ok:true})}
+   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{cupons:db.prepare('SELECT id,code,percent_off,active,starts_at,ends_at,max_uses,uses_count FROM product_coupons WHERE product_id=? ORDER BY code').all(p.id).map(c=>({...c,offer_ids:db.prepare('SELECT offer_id FROM coupon_offers WHERE coupon_id=?').all(c.id).map(r=>r.offer_id)}))})}
+   if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const code=String(b.code||'').trim().toUpperCase(),pct=Number(b.percent_off);if(!/^[A-Z0-9_-]{3,40}$/.test(code)||!Number.isInteger(pct)||pct<1||pct>90)return json(res,400,{error:'Código (3 a 40 letras/números) e desconto de 1 a 90%'});if(db.prepare('SELECT COUNT(*) n FROM product_coupons WHERE product_id=?').get(p.id).n>=50)return json(res,400,{error:'Limite de 50 cupons'});
+    const dataOk=s=>/^\d{4}-\d{2}-\d{2}$/.test(s);
+    const starts=b.starts_at?String(b.starts_at):'',ends=b.ends_at?String(b.ends_at):'';
+    if(starts&&!dataOk(starts)||ends&&!dataOk(ends))return json(res,400,{error:'Vigência: use datas no formato AAAA-MM-DD'});
+    if(starts&&ends&&ends<starts)return json(res,400,{error:'Vigência: o fim deve ser depois do início'});
+    // Datas civis em America/Sao_Paulo: início 00:00, fim 23:59:59.
+    const st=starts?starts+'T00:00:00-03:00':null,en=ends?ends+'T23:59:59-03:00':null;
+    const maxU=b.max_uses===undefined||b.max_uses===null||b.max_uses===''?null:Number(b.max_uses);
+    if(maxU!==null&&(!Number.isInteger(maxU)||maxU<1))return json(res,400,{error:'Limite de usos deve ser um inteiro positivo (ou vazio para ilimitado)'});
+    const ofertas=Array.isArray(b.offer_ids)?b.offer_ids.map(String):[];
+    if(ofertas.length){const validas=new Set(db.prepare('SELECT id FROM product_offers WHERE product_id=?').all(p.id).map(r=>r.id));if(!ofertas.every(o=>validas.has(o)))return json(res,400,{error:'Oferta inválida para este produto'})}
+    const cid=uid();
+    try{db.prepare('INSERT INTO product_coupons(id,product_id,code,percent_off,active,starts_at,ends_at,max_uses) VALUES(?,?,?,?,1,?,?,?)').run(cid,p.id,code,pct,st,en,maxU)}catch{return json(res,409,{error:'Código já existe neste produto'})}
+    const ins=db.prepare('INSERT INTO coupon_offers(coupon_id,offer_id) VALUES(?,?)');for(const o of ofertas)ins.run(cid,o);
+    return json(res,201,{ok:true})}
    const c=id&&db.prepare('SELECT c.* FROM product_coupons c JOIN products p ON p.id=c.product_id WHERE c.id=? AND p.owner_id=?').get(id,me.id);if(!c)return json(res,404,{error:'Cupom não encontrado'});
    if(m==='POST'&&parts[4]==='ativo'){const b=await body(req);db.prepare('UPDATE product_coupons SET active=? WHERE id=?').run(b.active?1:0,c.id);return json(res,200,{ok:true})}
-   if(m==='DELETE'){db.prepare('DELETE FROM product_coupons WHERE id=?').run(c.id);return json(res,200,{ok:true})}
+   if(m==='DELETE'){db.prepare('DELETE FROM coupon_offers WHERE coupon_id=?').run(c.id);db.prepare('DELETE FROM product_coupons WHERE id=?').run(c.id);return json(res,200,{ok:true})}
   }
   if(rec==='ofertas'){
    if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{ofertas:db.prepare('SELECT id,name,price_cents,billing,image_url,commission_pct FROM product_offers WHERE product_id=? ORDER BY position').all(p.id)})}

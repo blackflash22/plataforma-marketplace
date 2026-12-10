@@ -72,3 +72,21 @@ test('configs de pagamento do produto: métodos, repetir e-mail, endereço e Ins
  // produto sem configs: comportamento antigo
  assert.equal(c.validarComprador({id:'p1'},{}),null);
 });
+test('cupom: vigência, escopo por oferta e limite de usos atômico',()=>{
+ const {db,c}=base(),p={id:'p1',price_cents:4990};
+ const ins=(code,st,en,max)=>db.prepare('INSERT INTO product_coupons(id,product_id,code,percent_off,active,starts_at,ends_at,max_uses) VALUES(?,?,?,?,1,?,?,?)').run('k'+code,'p1',code,10,st,en,max);
+ ins('FUTURO','2999-01-01T00:00:00-03:00',null,null);
+ ins('VENCIDO',null,'2020-01-01T23:59:59-03:00',null);
+ ins('LIMITADO',null,null,1);
+ ins('SOANUAL',null,null,null);
+ db.prepare('INSERT INTO coupon_offers(coupon_id,offer_id) VALUES(?,?)').run('kSOANUAL','o1');
+ assert.equal(c.precificar(p,{coupon:'FUTURO'}).error,'Cupom fora da vigência');
+ assert.equal(c.precificar(p,{coupon:'VENCIDO'}).error,'Este cupom expirou');
+ assert.equal(c.precificar(p,{coupon:'SOANUAL'}).error,'Cupom não vale para esta oferta'); // sem oferta = preço base, cupom restrito à o1
+ assert.equal(c.precificar(p,{coupon:'SOANUAL',offer_id:'o1'}).discount,3000);
+ assert.equal(c.precificar(p,{coupon:'LIMITADO'}).discount,499);
+ assert.ok(c.consumirCupom(p,'LIMITADO'));
+ assert.ok(!c.consumirCupom(p,'LIMITADO')); // esgotou no limite atômico
+ assert.equal(c.precificar(p,{coupon:'LIMITADO'}).error,'Cupom esgotado');
+ assert.ok(c.consumirCupom(p,null)); // sem cupom não bloqueia
+});
