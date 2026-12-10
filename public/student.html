@@ -100,7 +100,7 @@ button.subtle:hover{color:var(--acc-txt)}
 #media{position:absolute;inset:0}
 #media iframe,#media video{width:100%;height:100%;border:0;background:#000;display:block}
 .stage .lesson-tag{position:absolute;left:16px;top:14px;font-size:11px;color:var(--acc,#C6F24E);font-family:'Sora';letter-spacing:.12em;pointer-events:none;z-index:3;background:rgba(9,9,11,.6);padding:5px 9px;border-radius:8px}
-#wm{position:absolute;top:14px;right:14px;color:rgba(255,255,255,.85);font-size:12px;pointer-events:none;z-index:5;background:rgba(9,9,11,.6);padding:5px 9px;border-radius:8px}
+#wm{position:absolute;bottom:14px;right:14px;color:rgba(255,255,255,.75);font-size:11px;pointer-events:none;z-index:5;background:rgba(9,9,11,.55);padding:4px 8px;border-radius:8px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vempty{display:grid;place-items:center;height:100%;color:var(--sf-texto3);font-size:14px;text-align:center;gap:6px}
 
 /* Overlay "a seguir": contagem regressiva apos concluir */
@@ -127,11 +127,15 @@ button.subtle:hover{color:var(--acc-txt)}
 .player-tools .tiny2{color:var(--sf-texto3);font-size:11px;margin-left:auto}
 
 /* Lista de aulas: divisores em vez de cards */
-.mod-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 8px}
+.mod-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 8px;width:100%;background:none;border:0;color:inherit;font-family:inherit;cursor:pointer;text-align:left}
 .mod-h h4{font-family:'Sora';font-size:12px;letter-spacing:.08em;color:var(--sf-texto2);text-transform:uppercase}
 .mod-h span{color:var(--sf-texto3);font-size:11.5px}
+.mod-h:focus-visible{outline:2px solid var(--acc,#C6F24E);outline-offset:-2px}
 .eps{list-style:none;padding:0}
+.eps>li{padding:0}
 .ep{display:flex;align-items:center;gap:12px;padding:10px 18px;cursor:pointer;border-top:1px solid var(--sf-borda)}
+button.ep{width:100%;background:none;border:0;border-top:1px solid var(--sf-borda);color:var(--sf-texto);font-family:inherit;text-align:left}
+button.ep:focus-visible{outline:2px solid var(--acc,#C6F24E);outline-offset:-2px}
 .ep:hover{background:var(--sf-hover)}
 .ep .num{width:24px;height:24px;border-radius:50%;background:var(--sf-painel3);display:grid;place-items:center;font-size:11px;color:var(--sf-texto4);font-family:'Sora';flex:none}
 .ep.watched .num{background:rgba(198,242,78,.15);color:var(--acc-txt)}
@@ -140,6 +144,9 @@ button.subtle:hover{color:var(--acc-txt)}
 .ep.playing{background:rgba(198,242,78,.06)}
 .ep.playing .num{background:var(--acc,#C6F24E);color:#09090B}
 .ep.locked{cursor:default;opacity:.65}
+.pl-empty{padding:22px 18px;text-align:center;color:var(--sf-texto3);font-size:12.5px;line-height:1.6}
+.pl-empty button{margin-top:8px;text-decoration:underline}
+.acesso{font-size:11.5px;color:var(--sf-texto3);margin-top:6px;letter-spacing:.02em}
 
 /* Secoes de apoio: sem cards, so divisores */
 .secao{border-top:1px solid var(--sf-borda);margin-top:26px;padding-top:20px}
@@ -175,13 +182,19 @@ body.teatro .stage{position:fixed;inset:0;z-index:60;border-radius:0;aspect-rati
  .wrap{padding:0 20px 40px}
  .hero{margin:0 -20px 24px;padding:44px 20px 30px}
  .hero-in{flex-direction:column;align-items:flex-start}
- .top{padding:13px 20px}
- .rail{grid-auto-columns:260px}
+ .top{padding:10px 20px}
+ .backrow{margin-top:10px}
+ .course-head{margin:10px 0 2px;gap:14px}
+ .course-head p{display:none}
+ .course-head h1{font-size:17px;margin:4px 0 6px}
+ .player-grid{margin-top:12px}
+ .rail{grid-auto-columns:min(78vw,260px);scroll-snap-type:x proximity}
+ .rail .card{scroll-snap-align:start}
  .player-grid{display:flex;flex-direction:column;gap:0}
  .pm-stage{order:1}
  .playlist{order:2;position:static;max-height:none;margin-top:26px}
  .pm-extra{order:3}
- .course-head img{width:150px}
+ .course-head img{width:96px}
  .player-tools .tiny2{display:none}
 }
 @media(max-width:850px){.skel-row{grid-template-columns:1fr}}

@@ -115,6 +115,7 @@ async function termosGate(id){
 }
 async function openCourse(id){
  aplicaMarca(id);
+ modsAbertos.clear();modsFechados.clear();
  try{
   const item=enrolled.find(x=>x.id===id);
   if(item&&item.expired){flash('Seu acesso a este curso expirou. Renove o plano para continuar assistindo.',true);return}
@@ -129,13 +130,15 @@ async function openCourse(id){
 }
 function renderCourse(){
  const cov=coverFor(course.course);
+ const item=enrolled.find(x=>x.id===course.course.id);
+ const acesso=item?(item.expires_at?'Acesso até '+new Date(item.expires_at.replace(' ','T')+'Z').toLocaleDateString('pt-BR'):'Acesso sem data de vencimento'):'';
  $('#view').innerHTML='<button class="subtle backrow" id="back-library">← Meus cursos</button>'
- +'<div class="course-head">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CURSO</span><h1>'+esc(course.course.title)+'</h1>'+(course.course.description?'<p>'+esc(course.course.description)+'</p>':'')+'<div class="prog-big"><div class="pbar"><i id="prog-fill" style="width:0%"></i></div><b id="prog-pct">0%</b></div></div></div>'
+ +'<div class="course-head">'+(cov?'<img src="'+cov+'" alt="">':'')+'<div><span class="eyebrow">CURSO</span><h1>'+esc(course.course.title)+'</h1>'+(course.course.description?'<p>'+esc(course.course.description)+'</p>':'')+(acesso?'<div class="acesso">'+esc(acesso)+'</div>':'')+'<div class="prog-big"><div class="pbar"><i id="prog-fill" style="width:0%"></i></div><b id="prog-pct">0%</b></div></div></div>'
  +'<div class="player-grid">'
  +'<div class="pm-stage"><div class="stage"><button class="teatro-btn" id="teatro-btn" title="Modo cinema (T)">⛶</button><div id="media"></div><span class="lesson-tag" id="stage-tag"></span><div id="wm" hidden></div></div>'
  +'<div class="player-tools" id="tools-bar" hidden></div>'
  +'<div class="lesson-info"><div><span class="eyebrow" id="li-tag"></span><h2 id="li-title"></h2></div><div class="lesson-nav"><button class="btn-alt" id="prev-lesson">← Anterior</button><button class="btn-alt" id="next-lesson">Próxima →</button></div></div></div>'
- +'<aside class="playlist"><div class="playlist-h"><div class="pl-top"><h3>Conteúdo do curso</h3><b id="pl-count"></b></div><div class="pbar"><i id="pl-fill" style="width:0%"></i></div><input id="lesson-search" class="dark" placeholder="Buscar aula"></div><div class="playlist-list" id="outline"></div></aside>'
+ +'<aside class="playlist"><div class="playlist-h"><div class="pl-top"><h3>Conteúdo do curso</h3><b id="pl-count"></b></div><div class="pbar"><i id="pl-fill" style="width:0%"></i></div><input id="lesson-search" class="dark" placeholder="Buscar aula" aria-label="Buscar aula no curso"></div><div class="playlist-list" id="outline"></div></aside>'
  +'<div class="pm-extra"><div id="banner-slot"></div><section class="secao" id="material"></section><section class="secao" id="comentarios"></section></div>'
  +'</div>';
  $('#teatro-btn').onclick=()=>{const on=document.body.classList.toggle('teatro');$('#teatro-btn').textContent=on?'✕':'⛶';$('#teatro-btn').title=on?'Sair do modo cinema (T)':'Modo cinema (T)'};
@@ -156,18 +159,33 @@ function progress(){
  if(pct===100&&total>0){slot.innerHTML='<div class="concluido-banner">🎉 Parabéns, você concluiu este curso. <a href="/api/membros/curso/'+esc(course.course.id)+'/certificado.pdf" target="_blank" rel="noopener">Baixar certificado (PDF)</a></div>'}
  else slot.innerHTML='';
 }
+const modsAbertos=new Set(),modsFechados=new Set();
+function tipoAula(l){if(l.has_video||l.youtube_url)return 'vídeo';if(l.content_text||l.attachment_name)return 'leitura';return 'sem conteúdo'}
 function drawOutline(){
  const q=($('#lesson-search')?.value||'').toLocaleLowerCase('pt-BR');
  const mods=[...new Set(lessons.map(l=>l.moduleTitle))];
- $('#outline').innerHTML=mods.map(title=>{
+ const modAtual=lessons[selected]?.moduleTitle;
+ let mostradas=0;
+ const html=mods.map(title=>{
   const items=lessons.map((l,i)=>({...l,index:i})).filter(l=>l.moduleTitle===title&&(l.title.toLocaleLowerCase('pt-BR').includes(q)||String(title).toLocaleLowerCase('pt-BR').includes(q)));
   if(!items.length)return '';
-  return '<div class="mod"><div class="mod-h"><h4>'+esc(title)+'</h4><span>'+items.length+(items.length>1?' aulas':' aula')+'</span></div><ul class="eps">'+items.map(l=>{
+  mostradas+=items.length;
+  const open=q?true:(modsAbertos.has(title)||(modAtual===title&&!modsFechados.has(title)));
+  const lis=items.map(l=>{
    const w=done(l.id),playing=selected===l.index,saved=progressById.get(l.id)?.position_seconds||0;
    if(l.locked)return '<li class="ep locked" title="Este módulo ainda não foi liberado"><span class="num">🔒</span><span class="t">'+esc(l.title)+'</span><span class="dur">libera em '+(l.unlocks_at?new Date(l.unlocks_at.replace(' ','T')+'Z').toLocaleDateString('pt-BR'):'breve')+'</span></li>';
-   return '<li class="ep'+(w?' watched':'')+(playing?' playing':'')+'" data-lesson="'+l.index+'"><span class="num">'+(w?'✓':l.index+1)+'</span><span class="t">'+esc(l.title)+(l.status==='draft'?' <span class="dur">rascunho</span>':'')+'</span><span class="dur">'+(!w&&saved>0?'retomar '+fmt(saved):'')+'</span></li>';
-  }).join('')+'</ul></div>';
+   const durTxt=(!w&&saved>0)?'retomar '+fmt(saved):(l.dur?fmt(l.dur):tipoAula(l));
+   return '<li><button type="button" class="ep'+(w?' watched':'')+(playing?' playing':'')+'" data-lesson="'+l.index+'"'+(playing?' aria-current="true"':'')+'><span class="num">'+(w?'✓':l.index+1)+'</span><span class="t">'+esc(l.title)+(l.status==='draft'?' <span class="dur">rascunho</span>':'')+'</span><span class="dur" data-dur="'+l.index+'">'+durTxt+'</span></button></li>';
+  }).join('');
+  return '<div class="mod"><button type="button" class="mod-h" data-mod="'+esc(title)+'" aria-expanded="'+open+'"><h4>'+esc(title)+'</h4><span>'+items.length+(items.length>1?' aulas':' aula')+(open?' ▾':' ▸')+'</span></button>'+(open?'<ul class="eps">'+lis+'</ul>':'')+'</div>';
  }).join('');
+ if(!mostradas){
+  $('#outline').innerHTML='<div class="pl-empty">Nenhuma aula encontrada'+(q?' para "'+esc(q)+'"':'')+'.<br><button type="button" class="subtle" id="pl-clear">Limpar busca</button></div>';
+  const c=$('#pl-clear');if(c)c.onclick=()=>{$('#lesson-search').value='';drawOutline();$('#lesson-search').focus()};
+  return
+ }
+ $('#outline').innerHTML=html;
+ document.querySelectorAll('[data-mod]').forEach(b=>b.onclick=()=>{const t=b.dataset.mod,aberto=b.getAttribute('aria-expanded')==='true';if(aberto){modsAbertos.delete(t);modsFechados.add(t)}else{modsFechados.delete(t);modsAbertos.add(t)}drawOutline()});
  document.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.lesson);if(lessons[n]&&lessons[n].locked){flash('Este módulo ainda não foi liberado para você.',true);return}if(n!==selected){leavingCurrentLesson();selected=n;drawLesson();comentarios()}});
 }
 function cancelNextup(){
@@ -234,7 +252,7 @@ function drawLesson(){
   tools.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{video.currentTime=Math.min(Math.max(0,video.currentTime+Number(b.dataset.skip)),video.duration||1e9)});
   tools.querySelector('#vel').onchange=e=>{video.playbackRate=Number(e.target.value)};
   const saved=progressById.get(l.id)?.position_seconds||0;
-  video.addEventListener('loadedmetadata',()=>{if(saved>0&&Number.isFinite(video.duration)&&saved<video.duration-1)video.currentTime=saved},{once:true});
+  video.addEventListener('loadedmetadata',()=>{if(saved>0&&Number.isFinite(video.duration)&&saved<video.duration-1)video.currentTime=saved;if(Number.isFinite(video.duration)&&video.duration>0){l.dur=Math.round(video.duration);const d=document.querySelector('[data-dur="'+selected+'"]');if(d&&!(saved>0&&!done(l.id)))d.textContent=fmt(l.dur)}},{once:true});
   video.addEventListener('play',()=>telemetry(l.id,'play',video.currentTime));
   video.addEventListener('timeupdate',()=>{if(Date.now()-lastSaved>15000&&video.currentTime>0){lastSaved=Date.now();saveProgress(l.id,video.currentTime,done(l.id))}});
   video.addEventListener('pause',()=>{if(video.currentTime>0&&!video.ended){saveProgress(l.id,video.currentTime,done(l.id));telemetry(l.id,'pause',video.currentTime)}});
