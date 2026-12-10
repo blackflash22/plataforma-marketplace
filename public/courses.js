@@ -16,7 +16,7 @@ async function openCourse(id,manterAba=false){try{
  if(!manterAba){aba='conteudo';editando=null}
  render();
 }catch(e){alertMsg(e.message,true)}}
-const moveBtn=(id,dir,kind)=>'<button type="button" class="subtle" title="Mover '+(kind==='mod'?'módulo':'aula')+'" data-move="'+kind+':'+dir+':'+esc(id)+'">'+(dir<0?'↑':'↓')+'</button>';
+const moveBtn=(id,dir,kind)=>{const nome=(kind==='mod'?'módulo':'aula')+' para '+(dir<0?'cima':'baixo');return '<button type="button" class="subtle" title="Mover '+nome+'" aria-label="Mover '+nome+'" data-move="'+kind+':'+dir+':'+esc(id)+'">'+(dir<0?'↑':'↓')+'</button>'};
 const delBtn=(id,kind,rotulo,nome)=>'<button type="button" class="subtle" data-del="'+kind+':'+esc(id)+'"'+(nome?' data-nome="'+esc(nome)+'"':'')+'>'+(rotulo||'Excluir')+'</button>';
 const tagStatus=l=>'<span class="tag" style="'+(l.status==='draft'?'color:#b8860b':'color:#0b8a5c')+'">'+(l.status==='draft'?'Rascunho · alunos não veem':'Publicada')+'</span>';
 function render(){

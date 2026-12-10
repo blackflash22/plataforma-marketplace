@@ -384,3 +384,9 @@ details.fold>summary::-webkit-details-marker{display:none}
 details.fold>.fold-in{padding:20px 22px}
 
 details.fold{align-self:start}
+
+/* B11 — estados de carregamento */
+.skel{position:relative;overflow:hidden;background:var(--line);border-radius:8px;opacity:.55}
+.skel::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(128,128,128,.25),transparent);animation:skel 1.2s infinite}
+@keyframes skel{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.skel::after{animation:none}}
