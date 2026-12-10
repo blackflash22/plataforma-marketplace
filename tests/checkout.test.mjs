@@ -47,3 +47,15 @@ test('pedidos de demonstração nunca disparam e-mail real',async()=>{
  assert.ok(corpos.length>=2,'e-mails demo ficam apenas registrados no log');
  assert.ok(corpos.every(x=>x.body.includes('SIMULAÇÃO')),'corpo marcado como simulação');
 });
+test('parcelamento: mensal não parcela; à vista/anual parcelam com validação no servidor',()=>{
+ const {c}=base();
+ assert.deepEqual(c.cotarParcelas(5990,'mensal').opcoes,[]);
+ assert.equal(c.cotarParcelas(30000,'anual').opcoes.length,12);
+ const calc={amount:30000,billing:'anual'};
+ assert.deepEqual(c.aplicarParcelamento(calc,1),{total:30000,n:1,cada:30000});
+ const p12=c.aplicarParcelamento(calc,12);
+ assert.equal(p12.n,12);assert.ok(p12.cada>0);assert.equal(p12.total,p12.cada*12);
+ assert.ok(c.aplicarParcelamento(calc,13).error);
+ // mensal ignora parcelas mesmo se o cliente mandar n>1
+ assert.deepEqual(c.aplicarParcelamento({amount:5990,billing:'mensal'},12),{total:5990,n:1,cada:5990});
+});

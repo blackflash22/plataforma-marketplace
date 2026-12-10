@@ -1,9 +1,11 @@
-// Precificação do checkout (oferta, cupom, order bump) e assinaturas de demonstração. Nenhuma cobrança real.
+// Precificação do checkout (oferta, cupom, order bump, parcelamento) e assinaturas de demonstração. Nenhuma cobrança real.
 import {randomBytes} from 'node:crypto';
+import {tabelaParcelas,opcaoParcela} from './parcelas.mjs';
 const uid=()=>randomBytes(12).toString('hex');
 const addCol=(db,t,c,def)=>{if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
 export function setupCheckout(db,{mailer=null}={}){
  addCol(db,'orders','offer_name','TEXT');addCol(db,'orders','billing','TEXT');addCol(db,'orders','coupon_code','TEXT');addCol(db,'orders','discount_cents','INTEGER NOT NULL DEFAULT 0');addCol(db,'orders','bump_cents','INTEGER NOT NULL DEFAULT 0');
+ addCol(db,'orders','installments_n','INTEGER NOT NULL DEFAULT 1');addCol(db,'orders','installment_cents','INTEGER');addCol(db,'orders','payment_method','TEXT');
  db.exec('CREATE TABLE IF NOT EXISTS product_bumps(product_id TEXT NOT NULL REFERENCES products(id),bump_product_id TEXT NOT NULL REFERENCES products(id),PRIMARY KEY(product_id,bump_product_id))');
  db.exec('CREATE TABLE IF NOT EXISTS email_logs(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),order_id TEXT REFERENCES orders(id),recipient TEXT NOT NULL,kind TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,language TEXT NOT NULL DEFAULT "pt-BR",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
  db.exec('CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY,order_id TEXT NOT NULL REFERENCES orders(id),product_id TEXT NOT NULL REFERENCES products(id),buyer_email TEXT NOT NULL,billing TEXT NOT NULL,amount_cents INTEGER NOT NULL,status TEXT NOT NULL,next_charge_at TEXT,canceled_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
@@ -46,5 +48,18 @@ export function setupCheckout(db,{mailer=null}={}){
    if(real)mailer.send({to,subject,text:body}).then(r=>{if(!r.ok)console.info('[e-mail] '+kind+' para '+to+' falhou: '+r.error)});
   }
  }
- return {precificar,registrarAssinatura,registrarEmails};
+ // Cotação de parcelas para um valor (centavos). Planos mensais são recorrentes: não parcelam.
+ function cotarParcelas(amountCents,billing){
+  if(billing==='mensal')return {billing,opcoes:[]};
+  return {billing,opcoes:tabelaParcelas(amountCents)};
+ }
+ // Valida e aplica o parcelamento escolhido no pedido (recalcula no servidor, nunca confia no cliente).
+ function aplicarParcelamento(calc,n){
+  const num=parseInt(n)||1;
+  if(num<=1||calc.billing==='mensal')return {total:calc.amount,n:1,cada:calc.amount};
+  const op=opcaoParcela(calc.amount,num);
+  if(!op)return {error:'Número de parcelas indisponível para este valor'};
+  return {total:op.total,n:op.n,cada:op.cada};
+ }
+ return {precificar,cotarParcelas,aplicarParcelamento,registrarAssinatura,registrarEmails};
 }
