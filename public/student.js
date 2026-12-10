@@ -29,7 +29,8 @@ async function loadLibrary(){
    const pm=new Map(pr.progress.map(p=>[p.lesson_id,{pos:p.position_seconds,done:!!p.completed}]));
    const total=all.length,fin=all.filter(l=>pm.get(l.id)?.done).length;
    const next=all.find(l=>!pm.get(l.id)?.done)||null;
-   libProg.set(c.id,{total,fin,pct:total?Math.round(fin/total*100):0,next,nextPos:next?pm.get(next.id)?.pos||0:0,modules:st.modules.length});
+   const started=all.some(l=>{const r=pm.get(l.id);return r&&(r.pos>0||r.done)});
+   libProg.set(c.id,{total,fin,pct:total?Math.round(fin/total*100):0,started,next,nextPos:next?pm.get(next.id)?.pos||0:0,modules:st.modules.length});
   }catch{}
  }
 }
@@ -52,7 +53,7 @@ function renderLibrary(){
   const p=libProg.get(c.id),cov=coverFor(c),pct=p?p.pct:0;
   if(p&&p.expired)return '<div class="card expired"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:#14171d')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">acesso expirado</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">Seu acesso expirou'+(c.expires_at?' em '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'')+'. Renove para continuar.</div></div></div></div>';
   const validade=c.expires_at?' · acesso até '+esc(c.expires_at.slice(0,10).split('-').reverse().join('/')):'';
-  return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:#14171d')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+validade+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
+  return '<div class="card" data-course="'+esc(c.id)+'"><div class="thumb" style="'+(cov?"--img:url('"+cov+"')":'background:#14171d')+'">'+(cov?'<img class="fit" src="'+cov+'" alt="">':'')+'<span class="resume">'+(pct>=100?'concluído ✓':pct>0?pct+'% concluído':p&&p.started?'em andamento':'não iniciado')+'</span><div class="meta"><h3>'+esc(c.title)+'</h3><div class="sub">'+(p?p.modules+' módulos · '+p.total+' aulas':'')+validade+'</div><div class="pbar"><i style="width:'+pct+'%"></i></div></div></div></div>';
  }).join('')+'</div>';
  html+=rodapeMarca();
  $('#view').innerHTML=html;
