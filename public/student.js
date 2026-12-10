@@ -2,7 +2,10 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,method='GET',data){const r=await fetch('/api'+path,{method,credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined}),j=await r.json();if(!r.ok)throw Error(j.error||'Falha');return j}
 let me=null,userEmail='',membroInfo=null,enrolled=[],libProg=new Map(),course=null,lessons=[],selected=0,progressById=new Map(),lastSaved=0,wmOn=false,nextTimer=null;
-const telemetry=(lessonId,kind,seconds,beacon=false)=>{const payload=JSON.stringify({lesson_id:lessonId,kind,position_seconds:Math.max(0,Math.min(86400,Math.floor(Number(seconds)||0)))});if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/learning/playback-event',new Blob([payload],{type:'application/json'}));return}fetch('/api/learning/playback-event',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:payload,keepalive:kind==='leave'}).catch(()=>{})};
+// Modo prévia do produtor (?previa=1): navega como aluno, mas nada é gravado —
+// nem progresso, nem telemetria (aceite EDT-01: a prévia não altera progresso real).
+const PREVIA=new URLSearchParams(location.search).get('previa')==='1';
+const telemetry=(lessonId,kind,seconds,beacon=false)=>{if(PREVIA)return;const payload=JSON.stringify({lesson_id:lessonId,kind,position_seconds:Math.max(0,Math.min(86400,Math.floor(Number(seconds)||0)))});if(beacon&&navigator.sendBeacon){navigator.sendBeacon('/api/learning/playback-event',new Blob([payload],{type:'application/json'}));return}fetch('/api/learning/playback-event',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:payload,keepalive:kind==='leave'}).catch(()=>{})};
 const done=id=>progressById.get(id)?.completed===true;
 const flash=(s,bad)=>{const f=$('#student-flash');f.className=bad?'flash bad':'flash good';f.textContent=s;clearTimeout(f._t);f._t=setTimeout(()=>{f.className='flash'},6000)};
 const fmt=s=>{s=Math.max(0,Math.floor(Number(s)||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -11,6 +14,8 @@ const coverFor=c=>{const u=(c&&c.cover_url||'').trim();return u||null};
 async function saveProgress(lessonId,seconds,completed,showError=false){
  if(!course)return;
  const pos=Math.max(0,Math.min(86400,Math.floor(Number(seconds)||0)));
+ // Na prévia, só atualiza a tela desta sessão: nada vai para o servidor.
+ if(PREVIA){progressById.set(lessonId,{position_seconds:pos,completed});progress();drawOutline();return}
  try{
   await api('/learning/progress','PUT',{lesson_id:lessonId,position_seconds:pos,completed});
   progressById.set(lessonId,{position_seconds:pos,completed});progress();drawOutline();
@@ -274,6 +279,7 @@ async function start(){
  $('#user-name').textContent=me.name;$('#user-avatar').textContent=me.name.slice(0,1).toUpperCase();
  $('#view').innerHTML='<div class="skel-hero"></div><div class="skel-row"><div class="skel-card"></div><div class="skel-card"></div><div class="skel-card"></div></div>';
  try{await loadLibrary();if(enrolled.length)await aplicaMarca(enrolled[0].id);renderLibrary()}catch(e){flash(e.message,true)}
+ if(PREVIA){const av=document.createElement('div');av.style.cssText='background:#fff7e0;border:1px solid #e6d48a;color:#6b5b1e;padding:10px 14px;border-radius:10px;margin:12px 0;font-size:14px';av.textContent='Prévia do produtor: você está vendo o curso como um aluno. Nada do que fizer aqui altera seu progresso nem o dos alunos.';const wrap=document.querySelector('.wrap');if(wrap)wrap.prepend(av)}
  const c=new URLSearchParams(location.search).get('course');
  if(c&&enrolled.some(x=>x.id===c))openCourse(c);
 }

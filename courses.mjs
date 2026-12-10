@@ -15,6 +15,7 @@ const magica=(mime,b)=>{
  if(mime==='application/zip'||mime==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'||mime==='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')return b.length>=4&&b[0]===0x50&&b[1]===0x4B&&b[2]===3&&b[3]===4;
  if(mime==='image/jpeg')return b[0]===0xFF&&b[1]===0xD8;
  if(mime==='image/png')return b.length>=4&&b.slice(0,4).toString('hex')==='89504e47';
+ if(mime==='image/webp')return b.slice(0,4).toString('latin1')==='RIFF'&&b.slice(8,12).toString('latin1')==='WEBP';
  if(mime==='audio/mpeg')return b.slice(0,3).toString('latin1')==='ID3'||(b[0]===0xFF&&(b[1]&0xE0)===0xE0);
  return false;
 };
@@ -28,6 +29,7 @@ const data=req=>new Promise((ok,fail)=>{let s='';req.on('data',c=>{s+=c;if(s.len
 export function setupCourses(db,root,opts={}){
  const storage=(process.env.DATA_DIR?join(process.env.DATA_DIR,'videos'):process.env.VERCEL?'/tmp/plataforma-data/videos':join(root,'data','videos'));mkdirSync(storage,{recursive:true});
  const anexos=(process.env.DATA_DIR?join(process.env.DATA_DIR,'anexos'):process.env.VERCEL?'/tmp/plataforma-data/anexos':join(root,'data','anexos'));mkdirSync(anexos,{recursive:true});
+ const capas=(process.env.DATA_DIR?join(process.env.DATA_DIR,'capas'):process.env.VERCEL?'/tmp/plataforma-data/capas':join(root,'data','capas'));mkdirSync(capas,{recursive:true});
  try{db.exec('ALTER TABLE lessons ADD COLUMN attachment_file TEXT')}catch{}
  const anexoTipos={'application/pdf':'.pdf','application/zip':'.zip','image/jpeg':'.jpg','image/png':'.png','audio/mpeg':'.mp3','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'.docx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'.xlsx'};
  db.exec('CREATE TABLE IF NOT EXISTS courses (id TEXT PRIMARY KEY,owner_id TEXT NOT NULL REFERENCES users(id),title TEXT NOT NULL,description TEXT NOT NULL DEFAULT "",created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
@@ -58,6 +60,15 @@ export function setupCourses(db,root,opts={}){
  const dripBloqueia=(l,userId)=>{if(l.owner_id===userId)return false;const dr=db.prepare('SELECT m.unlock_days dias,e.created_at base FROM course_modules m JOIN enrollments e ON e.course_id=m.course_id AND e.user_id=? WHERE m.id=?').get(userId,l.module_id);return !!(dr&&dr.dias>0&&dr.base&&db.prepare("SELECT datetime(?, '+'||?||' days')>datetime('now') bloq").get(dr.base,dr.dias).bloq)};
  async function handle(req,res,path,user){
   const method=req.method;
+  // Capas de curso são públicas (aparecem na vitrine), como as imagens de produto.
+  if(path.startsWith('/media/capa/')&&method==='GET'){
+   const nome=path.slice('/media/capa/'.length);
+   if(!/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(nome))return reply(res,404,{error:'Imagem não encontrada'});
+   let est;try{est=statSync(join(capas,nome))}catch{return reply(res,404,{error:'Imagem não encontrada'})}
+   const mimeCapa=nome.endsWith('.png')?'image/png':nome.endsWith('.webp')?'image/webp':'image/jpeg';
+   res.writeHead(200,{'Content-Type':mimeCapa,'Content-Length':est.size,'Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});
+   return createReadStream(join(capas,nome)).pipe(res);
+  }
   if(!user&&method==='GET'&&/^\/api\/lessons\/[^/]+\/(video|anexo)$/.test(path)){user=midiaUser(path.split('/')[3],req.url||path)}
   if(path==='/api/courses'&&method==='GET'){if(!user)return reply(res,401,{error:'Login necessário'});return reply(res,200,{courses:db.prepare('SELECT c.*, (SELECT COUNT(*) FROM course_modules m WHERE m.course_id=c.id) modules FROM courses c WHERE c.owner_id=? ORDER BY c.created_at DESC').all(user.id),enrolled:db.prepare("SELECT c.id,c.title,c.description,c.cover_url,e.expires_at,(e.expires_at IS NOT NULL AND e.expires_at<=datetime('now')) AS expired FROM enrollments e JOIN courses c ON e.course_id=c.id WHERE e.user_id=?").all(user.id)})}
   if(!user)return reply(res,401,{error:'Login necessário'});
@@ -117,6 +128,17 @@ export function setupCourses(db,root,opts={}){
    return reply(res,200,{ok:true,notice:'Acesso de demonstração concedido manualmente; não representa venda'});
   }
   const parts=path.split('/').filter(Boolean);
+  if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='capa'&&method==='PUT'){
+   const course=owns(parts[2],user.id);if(!course)return reply(res,403,{error:'Curso não encontrado ou sem permissão'});
+   const t=(req.headers['content-type']||'').split(';')[0],ext={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp'}[t];
+   if(!ext)return reply(res,415,{error:'Use JPG, PNG ou WebP'});
+   const {tr}=filtroUpload(t,5*1024*1024,'Imagem acima de 5 MB'),nid=id(),arquivo=nid+ext;
+   try{await pipeline(req,tr,createWriteStream(join(capas,arquivo)))}catch(e){try{unlinkSync(join(capas,arquivo))}catch{}return reply(res,400,{error:e.message})}
+   const antiga=db.prepare('SELECT cover_url FROM courses WHERE id=?').get(course.id).cover_url;
+   db.prepare('UPDATE courses SET cover_url=? WHERE id=?').run('/media/capa/'+arquivo,course.id);
+   if(antiga&&antiga.startsWith('/media/capa/')){try{unlinkSync(join(capas,antiga.slice('/media/capa/'.length)))}catch{}}
+   return reply(res,201,{url:'/media/capa/'+arquivo});
+  }
   if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='modules'&&method==='POST'){const course=owns(parts[2],user.id);if(!course)return reply(res,403,{error:'Curso não encontrado ou sem permissão'});const b=await data(req),title=String(b.title||'').trim().slice(0,120);if(title.length<2)return reply(res,400,{error:'Título de módulo inválido'});const mid=id(),pos=db.prepare('SELECT COUNT(*) total FROM course_modules WHERE course_id=?').get(course.id).total;db.prepare('INSERT INTO course_modules(id,course_id,title,position) VALUES(?,?,?,?)').run(mid,course.id,title,pos);return reply(res,201,{id:mid})}
   if(parts[0]==='api'&&parts[1]==='modules'&&parts[2]&&parts[3]==='lessons'&&method==='POST'){const m=db.prepare('SELECT m.*,c.owner_id FROM course_modules m JOIN courses c ON c.id=m.course_id WHERE m.id=?').get(parts[2]);if(!m||m.owner_id!==user.id)return reply(res,403,{error:'Módulo não encontrado ou sem permissão'});const b=await data(req),title=String(b.title||'').trim().slice(0,120),yt=String(b.youtube_url||'').trim().slice(0,300);if(title.length<2)return reply(res,400,{error:'Título da aula inválido'});if(yt&&!/^https?:\/\/(www\.)?(youtube\.com\/|youtu\.be\/)/i.test(yt))return reply(res,400,{error:'Link do YouTube inválido (use youtube.com ou youtu.be)'});const lid=id(),pos=db.prepare('SELECT COUNT(*) total FROM lessons WHERE module_id=?').get(m.id).total;db.prepare("INSERT INTO lessons(id,module_id,title,position,youtube_url,status) VALUES(?,?,?,?,?,'draft')").run(lid,m.id,title,pos,yt||null);return reply(res,201,{id:lid})}
   const ytOk=u=>/^https?:\/\/(www\.)?(youtube\.com\/|youtu\.be\/)/i.test(u);
