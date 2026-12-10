@@ -17,10 +17,18 @@
   if(document.getElementById('tema-toggle'))return;
   var b=document.createElement('button');
   b.id='tema-toggle';b.type='button';
-  b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:80;width:44px;height:44px;border-radius:50%;border:1px solid rgba(128,140,155,.45);background:var(--surface,var(--sf-painel,#12151D));color:var(--ink,var(--sf-texto,#E9ECF2));font-size:18px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28);display:grid;place-items:center;padding:0;font-family:inherit';
-  b.onclick=alterna;
-  document.body.appendChild(b);
+  var slot=document.getElementById('tema-slot');
+  if(slot){
+   b.style.cssText='width:34px;height:34px;border-radius:50%;border:1px solid rgba(128,140,155,.45);background:transparent;color:inherit;font-size:15px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;font-family:inherit';
+   b.onclick=alterna;
+   slot.appendChild(b);
+  }else{
+   b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:80;width:44px;height:44px;border-radius:50%;border:1px solid rgba(128,140,155,.45);background:var(--surface,var(--sf-painel,#12151D));color:var(--ink,var(--sf-texto,#E9ECF2));font-size:18px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28);display:grid;place-items:center;padding:0;font-family:inherit';
+   b.onclick=alterna;
+   document.body.appendChild(b);
+  }
   aplica(atual());
  }
+ window.temaBotao=botao;
  if(document.readyState==='loading')addEventListener('DOMContentLoaded',botao);else botao();
 })();

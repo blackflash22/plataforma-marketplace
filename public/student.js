@@ -45,6 +45,7 @@ const heroPick=()=>{
 }
 function renderLibrary(){
  course=null;cancelNextup();
+ const aj=document.getElementById('ajuda-link');if(aj)aj.href='/help.html?area=aluno';
  const pick=heroPick();
  let html='';
  if(pick){
@@ -150,6 +151,7 @@ function renderCourse(){
  $('#prev-lesson').onclick=()=>{if(selected>0){leavingCurrentLesson();selected--;drawLesson();comentarios()}};
  $('#next-lesson').onclick=()=>{if(selected<lessons.length-1){leavingCurrentLesson();selected++;drawLesson();comentarios()}};
  if(wmOn){$('#wm').textContent=userEmail;$('#wm').hidden=false}
+ const aj=document.getElementById('ajuda-link');if(aj)aj.href='/help.html?area=aluno&curso='+encodeURIComponent(course.course.id);
  progress();
 }
 function progress(){

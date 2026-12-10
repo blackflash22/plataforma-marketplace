@@ -23,6 +23,9 @@ const cats={
 };
 const textoBotao={aluno:'Enviar solicitação',produtor:'Enviar solicitação'};
 let papel='aluno';
+const params=new URLSearchParams(location.search);
+const area=params.get('area');
+const curso=params.get('curso');
 async function api(path,method='GET',data){const r=await fetch(path,{method,credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||'Não foi possível registrar');return j}
 async function load(){try{const {suggestions}=await api('/api/feedback');$('#mine').innerHTML='<hr><h3>Minhas solicitações</h3>'+(suggestions.length?suggestions.map(s=>'<div class="item"><span class="tag">'+esc(labels[s.category]||s.category)+'</span> <span class="tag">'+esc(statusLabel[s.status]||s.status)+'</span><p>'+esc(s.message)+'</p><small class="tiny">Registrada em '+esc(String(s.created_at).slice(0,10))+'</small></div>').join(''):'<p class="tiny">Você ainda não enviou solicitações.</p>')}catch(e){$('#mine').innerHTML=''}}
 function renderFaq(){
@@ -37,8 +40,10 @@ async function boot(){
   $('#suggest-wrap').innerHTML='<p class="tiny">É necessário <a href="/">entrar na plataforma</a> para enviar solicitações.</p>';
   return
  }
+ renderFaq();
  $('#voltar').textContent=papel==='produtor'?'Voltar ao painel':'Voltar aos meus cursos';
- $('#voltar').href=papel==='produtor'?'/':'/student.html';
+ $('#voltar').href=papel==='produtor'?'/':('/student.html'+(curso?'?course='+encodeURIComponent(curso):''));
+ if(area==='aluno'||area==='produtor')papel=area;
  renderFaq();
  $('#suggest').innerHTML='<label>Assunto</label><select name="category" required>'+cats[papel].map(c=>'<option value="'+c[0]+'">'+esc(c[1])+'</option>').join('')+'</select><label>Descreva o problema ou melhoria</label><textarea name="message" minlength="12" maxlength="1500" rows="5" required placeholder="Descreva com detalhes para agilizar o atendimento"></textarea><button class="wide">'+textoBotao[papel]+'</button>';
  $('#suggest').onsubmit=async e=>{
