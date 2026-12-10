@@ -49,3 +49,43 @@ test('comentários por aula: aluno comenta, dono modera, sem acesso não entra',
  res={};await mem(req('POST',{body:'oi'}),res,'/api/membros/aula/a1/comentarios',P,fora);
  assert.equal(res.status,403);
 });
+
+test('moderação: desligada mantém fluxo atual; ligada, aluno nasce pendente e produtor aprova/recusa em lote',async()=>{
+ const {db,mem}=mk();
+ const aluno={id:'aluno',name:'Aluno'},dono={id:'dono',name:'Dono'},fora={id:'fora',name:'Fora'};
+ db.exec("INSERT INTO users(id,name,email) VALUES('outro','Outro Aluno','outro@x.com');INSERT INTO enrollments(course_id,user_id) VALUES('c1','outro')");
+ const P=['','api','membros','aula','a1','comentarios'];
+ const Pmod=['','api','membros','aula','a1','comentarios','moderar'];
+ // liga a moderação via config
+ let res={};await mem(req('PUT',{comment_moderation:true}),res,'/api/membros/curso/c1/config',['','api','membros','curso','c1','config'],dono);
+ assert.equal(res.status,200);assert.equal(res.data.comment_moderation,true);
+ // comentário do aluno nasce pendente
+ res={};await mem(req('POST',{body:'Dúvida sobre o tema'}),res,'/api/membros/aula/a1/comentarios',P,aluno);
+ assert.equal(res.status,201);assert.equal(res.data.status,'pending');assert.ok(res.data.aviso);
+ const cid=res.data.id;
+ // aluno vê o próprio pendente; outros alunos não veem
+ res={};await mem(req('GET'),res,'/api/membros/aula/a1/comentarios',P,aluno);
+ assert.equal(res.data.comentarios.length,1);
+ assert.equal(res.data.comentarios[0].status,'pending');
+ res={};await mem(req('GET'),res,'/api/membros/aula/a1/comentarios',P,{id:'outro',name:'Outro'});
+ assert.equal(res.data.comentarios.length,0);
+ // produtor vê e aprova em lote com resposta
+ res={};await mem(req('POST',{ids:[cid],acao:'aprovar',resposta:'Boa pergunta!'}),res,'/api/membros/aula/a1/comentarios/moderar',Pmod,dono);
+ assert.equal(res.status,200);assert.equal(res.data.moderados,1);
+ res={};await mem(req('GET'),res,'/api/membros/aula/a1/comentarios',P,{id:'outro',name:'Outro'});
+ assert.equal(res.data.comentarios.length,1,'aprovado fica público');
+ assert.equal(res.data.comentarios[0].moderation_reply,'Boa pergunta!');
+ // recusa em lote
+ res={};await mem(req('POST',{body:'Spam aqui'}),res,'/api/membros/aula/a1/comentarios',P,aluno);
+ const spam=res.data.id;
+ res={};await mem(req('POST',{ids:[spam],acao:'recusar'}),res,'/api/membros/aula/a1/comentarios/moderar',Pmod,dono);
+ assert.equal(res.data.moderados,1);
+ res={};await mem(req('GET'),res,'/api/membros/aula/a1/comentarios',P,{id:'outro',name:'Outro'});
+ assert.equal(res.data.comentarios.length,1,'recusado some para os demais');
+ // alguém de fora não modera
+ res={};await mem(req('POST',{ids:[cid],acao:'recusar'}),res,'/api/membros/aula/a1/comentarios/moderar',Pmod,fora);
+ assert.equal(res.status,403);
+ // resposta longa demais: 400
+ res={};await mem(req('POST',{ids:[cid],acao:'aprovar',resposta:'x'.repeat(301)}),res,'/api/membros/aula/a1/comentarios/moderar',Pmod,dono);
+ assert.equal(res.status,400);
+});

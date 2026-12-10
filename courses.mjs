@@ -42,6 +42,17 @@ export function setupCourses(db,root,opts={}){
  db.exec("UPDATE enrollments SET created_at=CURRENT_TIMESTAMP WHERE created_at IS NULL");
  db.exec("CREATE TRIGGER IF NOT EXISTS enrollments_created_at AFTER INSERT ON enrollments WHEN NEW.created_at IS NULL BEGIN UPDATE enrollments SET created_at=CURRENT_TIMESTAMP WHERE rowid=NEW.rowid; END");
  try{db.exec('ALTER TABLE course_modules ADD COLUMN unlock_days INTEGER NOT NULL DEFAULT 0')}catch{}
+ try{db.exec('ALTER TABLE course_modules ADD COLUMN release_at TEXT')}catch{}
+ try{db.exec('ALTER TABLE course_modules ADD COLUMN expires_at TEXT')}catch{}
+ try{db.exec("ALTER TABLE courses ADD COLUMN timezone TEXT NOT NULL DEFAULT 'America/Sao_Paulo'")}catch{}
+ // Janela civil no fuso do curso: [liberação 00:00, expiração fim do dia), convertida para UTC.
+ const civilParaUtc=(d,tz,fim)=>{
+  const alvo=Date.parse(d+(fim?'T23:59:59Z':'T00:00:00Z'));
+  const p=new Intl.DateTimeFormat('en-US',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date(alvo)).reduce((a,x)=>(a[x.type]=x.value,a),{});
+  const localComoUtc=Date.parse(p.year+'-'+p.month+'-'+p.day+'T'+(p.hour==='24'?'00':p.hour)+':'+p.minute+':'+p.second+'Z');
+  return new Date(alvo-(localComoUtc-alvo)).toISOString().slice(0,19).replace('T',' ');
+ };
+ const dataOk=s=>/^\d{4}-\d{2}-\d{2}$/.test(s);
  try{db.exec("ALTER TABLE courses ADD COLUMN cover_url TEXT NOT NULL DEFAULT ''")}catch{}
  const ativa="(expires_at IS NULL OR expires_at>datetime('now'))";
  db.exec('INSERT OR IGNORE INTO enrollments(course_id,user_id) SELECT id,owner_id FROM courses');
@@ -57,7 +68,7 @@ export function setupCourses(db,root,opts={}){
  const assina=(lid,uid,exp)=>createHmac('sha256',segredo).update(lid+':'+uid+':'+exp).digest('hex').slice(0,32);
  const midiaUrl=(lid,uid)=>{const exp=Math.floor(Date.now()/1000)+MEDIA_TTL;return '?e='+exp+'&u='+uid+'&s='+assina(lid,uid,exp)};
  const midiaUser=(lid,url)=>{try{const q=new URL(url,'http://x').searchParams;const e=Number(q.get('e')),u=q.get('u')||'',sg=q.get('s')||'';if(!Number.isSafeInteger(e)||e<Math.floor(Date.now()/1000)||!u||!sg)return null;const esp=Buffer.from(assina(lid,u,e)),rec=Buffer.from(sg);return esp.length===rec.length&&timingSafeEqual(esp,rec)?{id:u}:null}catch{return null}};
- const dripBloqueia=(l,userId)=>{if(l.owner_id===userId)return false;const dr=db.prepare('SELECT m.unlock_days dias,e.created_at base FROM course_modules m JOIN enrollments e ON e.course_id=m.course_id AND e.user_id=? WHERE m.id=?').get(userId,l.module_id);return !!(dr&&dr.dias>0&&dr.base&&db.prepare("SELECT datetime(?, '+'||?||' days')>datetime('now') bloq").get(dr.base,dr.dias).bloq)};
+ const dripBloqueia=(l,userId)=>{if(l.owner_id===userId)return false;const dr=db.prepare('SELECT m.unlock_days dias,m.release_at,m.expires_at,e.created_at base FROM course_modules m JOIN enrollments e ON e.course_id=m.course_id AND e.user_id=? WHERE m.id=?').get(userId,l.module_id);if(!dr)return false;if(dr.dias>0&&dr.base&&db.prepare("SELECT datetime(?, '+'||?||' days')>datetime('now') bloq").get(dr.base,dr.dias).bloq)return true;if(dr.release_at&&db.prepare("SELECT ?>datetime('now') b").get(dr.release_at).b)return true;if(dr.expires_at&&db.prepare("SELECT ?<=datetime('now') b").get(dr.expires_at).b)return true;return false};
  async function handle(req,res,path,user){
   const method=req.method;
   // Capas de curso são públicas (aparecem na vitrine), como as imagens de produto.
@@ -172,6 +183,16 @@ export function setupCourses(db,root,opts={}){
    if(pos!==undefined&&(!Number.isInteger(pos)||pos<0||pos>10000))return reply(res,400,{error:'Posição inválida'});
    if(title!==undefined)db.prepare('UPDATE course_modules SET title=? WHERE id=?').run(title,m.id);
    if(b.unlock_days!==undefined){const d=Number(b.unlock_days);if(!Number.isInteger(d)||d<0||d>3650)return reply(res,400,{error:'Liberação inválida (0 a 3650 dias)'});db.prepare('UPDATE course_modules SET unlock_days=? WHERE id=?').run(d,m.id)}
+   if(b.release_at!==undefined||b.expires_at!==undefined){
+    const tz=db.prepare('SELECT timezone FROM courses WHERE id=?').get(m.course_id).timezone||'America/Sao_Paulo';
+    let rel=b.release_at===undefined?m.release_at:(b.release_at?String(b.release_at):null);
+    let exp=b.expires_at===undefined?m.expires_at:(b.expires_at?String(b.expires_at):null);
+    if(rel&&!dataOk(rel))return reply(res,400,{error:'Liberação: use AAAA-MM-DD (fuso do curso)'});
+    if(exp&&!dataOk(exp))return reply(res,400,{error:'Expiração: use AAAA-MM-DD (fuso do curso)'});
+    if(rel&&exp&&exp<rel)return reply(res,400,{error:'Expiração deve ser depois da liberação'});
+    const relUtc=rel?civilParaUtc(rel,tz,false):null,expUtc=exp?civilParaUtc(exp,tz,true):null;
+    db.prepare('UPDATE course_modules SET release_at=?,expires_at=? WHERE id=?').run(relUtc,expUtc,m.id);
+   }
    if(pos!==undefined)db.prepare('UPDATE course_modules SET position=? WHERE id=?').run(pos,m.id);
    return reply(res,200,{ok:true});
   }
@@ -195,9 +216,12 @@ export function setupCourses(db,root,opts={}){
    return reply(res,200,{ok:true});
   }
   if(parts[0]==='api'&&parts[1]==='courses'&&parts[2]&&parts[3]==='structure'&&method==='GET'){const c=db.prepare('SELECT * FROM courses WHERE id=?').get(parts[2]);if(!c)return reply(res,404,{error:'Curso não encontrado'});const dono=c.owner_id===user.id;const enr=dono?null:db.prepare('SELECT created_at FROM enrollments WHERE course_id=? AND user_id=? AND '+ativa).get(c.id,user.id);if(!dono&&!enr)return reply(res,403,{error:'Seu acesso a este curso expirou ou ainda não foi liberado'});
+  const agora=db.prepare("SELECT datetime('now') n").get().n;
   const modules=db.prepare('SELECT * FROM course_modules WHERE course_id=? ORDER BY position,id').all(c.id).map(m=>{
-   const dias=m.unlock_days||0;let locked=false,unlocks_at=null;
-   if(!dono&&dias>0&&enr&&enr.created_at){const u=db.prepare("SELECT datetime(?, '+'||?||' days') u").get(enr.created_at,dias).u;if(u>db.prepare("SELECT datetime('now') n").get().n){locked=true;unlocks_at=u}}
+   const dias=m.unlock_days||0;let locked=false,unlocks_at=null,expirado=false;
+   if(!dono&&dias>0&&enr&&enr.created_at){const u=db.prepare("SELECT datetime(?, '+'||?||' days') u").get(enr.created_at,dias).u;if(u>agora){locked=true;unlocks_at=u}}
+   if(!dono&&m.release_at&&m.release_at>agora){locked=true;unlocks_at=m.release_at}
+   if(!dono&&m.expires_at&&m.expires_at<=agora){locked=true;expirado=true}
    const lessons=db.prepare('SELECT id,title,position,status,video_file IS NOT NULL AS has_video,attachment_file IS NOT NULL AS has_attachment,youtube_url,content_text,attachment_name FROM lessons WHERE module_id=? ORDER BY position,id').all(m.id)
     .filter(l=>dono||l.status==='published')
     .map(l=>{
@@ -206,7 +230,7 @@ export function setupCourses(db,root,opts={}){
      if(!dono){delete saida.status;if(saida.content_text&&PLACEHOLDER_CFG.test(saida.content_text))saida.content_text=null}
      return saida;
     });
-   return {...m,locked,unlocks_at,lessons}});
+   return {...m,locked,unlocks_at,expirado,lessons}});
   return reply(res,200,{course:c,modules,owner:dono})}
   if(parts[0]==='api'&&parts[1]==='lessons'&&parts[2]&&parts[3]==='upload'&&method==='PUT'){
    const l=lesson(parts[2]);if(!l||l.owner_id!==user.id)return reply(res,403,{error:'Sem autorização para enviar vídeo'});const mime=(req.headers['content-type']||'').split(';')[0];if(!types[mime])return reply(res,415,{error:'Apenas MP4 e WebM'});const length=Number(req.headers['content-length']);if(!Number.isSafeInteger(length)||length<1||length>MAX)return reply(res,413,{error:'O vídeo deve ter entre 1 byte e 250 MB'});const filename=id()+types[mime],dest=join(storage,filename);const f=filtroUpload(mime,MAX,'Arquivo excede 250 MB');try{await pipeline(req,f.tr,createWriteStream(dest,{flags:'wx'}));if(f.st.seen!==length)throw Error('Tamanho divergente');const old=l.video_file;db.prepare('UPDATE lessons SET video_file=?,video_mime=? WHERE id=? AND module_id=?').run(filename,mime,l.id,l.module_id);if(old)try{unlinkSync(join(storage,old))}catch{};return reply(res,200,{ok:true,size:f.st.seen})}catch(e){try{unlinkSync(dest)}catch{};return reply(res,400,{error:'Upload não concluído: '+e.message})}

@@ -40,3 +40,33 @@ test('certificado PDF: dono sempre emite; aluno só com 100%; sem matrícula nã
  res=resPdf();await mem(req('GET'),res,'/api/membros/curso/c1/certificado.pdf',P('c1'),fora);
  assert.equal(res.status,403);
 });
+
+test('certificado versionado: código único por aluno/curso, edições do curso não invalidam, verificação pública sem login',async()=>{
+ const {db,mem}=mk();
+ const aluno={id:'aluno',name:'Aluna Maria'};
+ db.prepare("INSERT INTO lesson_progress(user_id,lesson_id,position_seconds,completed) VALUES('aluno','a1',100,1)").run();
+ let res=resPdf();await mem(req('GET'),res,'/api/membros/curso/c1/certificado.pdf',P('c1'),aluno);
+ assert.equal(res.status,200);
+ const cert=db.prepare("SELECT * FROM certificates WHERE course_id='c1' AND user_id='aluno'").get();
+ assert.ok(cert,'certificado gravado');
+ assert.equal(cert.curriculum_version,1,'grade = nº de aulas publicadas na emissão');
+ assert.ok(/^[0-9A-F]{12}$/.test(cert.code));
+ // edição do curso (nova aula) não altera o certificado já emitido
+ db.exec("INSERT INTO lessons(id,module_id,title,position) VALUES('a2','m1','Aula 2',1)");
+ res=resPdf();await mem(req('GET'),res,'/api/membros/curso/c1/certificado.pdf',P('c1'),aluno);
+ assert.equal(res.status,200);
+ const cert2=db.prepare("SELECT * FROM certificates WHERE course_id='c1' AND user_id='aluno'").get();
+ assert.equal(cert2.code,cert.code,'código persistente');
+ assert.equal(cert2.curriculum_version,1,'grade da emissão preservada');
+ // verificação pública: sem login, pelo código
+ res={};await mem(req('GET'),res,'/api/certificado/'+cert.code,['','api','certificado',cert.code],null);
+ assert.equal(res.status,200);
+ assert.equal(res.data.valido,true);
+ assert.equal(res.data.curso,'Curso X');
+ assert.equal(res.data.aluno,'Aluna Maria');
+ assert.equal(res.data.grade_curricular,'v1');
+ // código errado: 404
+ res={};await mem(req('GET'),res,'/api/certificado/NAOEXISTE123',['','api','certificado','NAOEXISTE123'],null);
+ assert.equal(res.status,404);
+ assert.equal(res.data.valido,false);
+});

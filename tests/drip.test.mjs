@@ -54,3 +54,36 @@ test('drip: matrícula nova ganha created_at automaticamente (trigger)',async()=
   assert.ok(row.created_at,'created_at preenchido pelo trigger/backfill');
  }finally{rmSync(root,{recursive:true,force:true})}
 });
+
+test('release rules: release_at futuro bloqueia, expires_at passado marca expirado, validações no PATCH',async()=>{
+ const {db,handler,root}=mk();
+ try{
+  // PATCH do dono: liberação futura em data civil (fuso do curso)
+  const reqP=(body)=>{const r={method:'PATCH',headers:{},_body:body,on(ev,fn){if(ev==='data')fn(JSON.stringify(body));if(ev==='end')fn()}};return r};
+  let r=res();await handler(reqP({release_at:'2999-01-01'}),r,'/api/modules/m1',{id:'dono'});
+  assert.equal(r.status,200);
+  const m1=db.prepare("SELECT release_at FROM course_modules WHERE id='m1'").get();
+  assert.ok(m1.release_at>db.prepare("SELECT datetime('now') n").get().n,'armazenado em UTC futuro');
+  r=res();await handler(req(),r,'/api/courses/c1/structure',{id:'aluno'});
+  assert.equal(r.data.modules[0].locked,true,'liberação futura bloqueia');
+  // expiração no passado bloqueia e marca expirado
+  r=res();await handler(reqP({release_at:null,expires_at:'2020-01-01'}),r,'/api/modules/m1',{id:'dono'});
+  assert.equal(r.status,200);
+  r=res();await handler(req(),r,'/api/courses/c1/structure',{id:'aluno'});
+  assert.equal(r.data.modules[0].locked,true);
+  assert.equal(r.data.modules[0].expirado,true);
+  // dono nunca bloqueia
+  r=res();await handler(req(),r,'/api/courses/c1/structure',{id:'dono'});
+  assert.equal(r.data.modules[0].locked,false);
+  // validações
+  r=res();await handler(reqP({release_at:'15/12/2026'}),r,'/api/modules/m1',{id:'dono'});
+  assert.equal(r.status,400);
+  r=res();await handler(reqP({release_at:'2027-01-02',expires_at:'2027-01-01'}),r,'/api/modules/m1',{id:'dono'});
+  assert.equal(r.status,400,'expiração antes da liberação');
+  // limpa: libera
+  r=res();await handler(reqP({release_at:null,expires_at:null}),r,'/api/modules/m1',{id:'dono'});
+  assert.equal(r.status,200);
+  r=res();await handler(req(),r,'/api/courses/c1/structure',{id:'aluno'});
+  assert.equal(r.data.modules[0].locked,false);
+ }finally{rmSync(root,{recursive:true,force:true})}
+});
