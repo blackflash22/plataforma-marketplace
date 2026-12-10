@@ -3,6 +3,17 @@ import {randomBytes} from 'node:crypto';
 const uid=()=>randomBytes(12).toString('hex');
 const addCol=(db,t,c,def)=>{if(!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(t))return;if(!db.prepare('PRAGMA table_info('+t+')').all().some(x=>x.name===c))db.exec('ALTER TABLE '+t+' ADD COLUMN '+c+' '+def)};
 const imgOk=v=>/^\/[A-Za-z0-9\-._\/%]{1,300}$/.test(v);
+export function validarComponentes(c){
+    if(c===null||typeof c!=='object'||Array.isArray(c))return{error:'Componentes inválidos'};
+    const out={};
+    if('garantia_dias' in c){const n=Number(c.garantia_dias);if(!Number.isInteger(n)||n<0||n>365)return{error:'Garantia: 0 a 365 dias (0 = ocultar)'};out.garantia_dias=n}
+    if('selo_seguro' in c)out.selo_seguro=!!c.selo_seguro;
+    if('contagem_minutos' in c){const n=Number(c.contagem_minutos);if(!Number.isInteger(n)||n<0||n>1440)return{error:'Contagem regressiva: 0 a 1440 minutos (0 = ocultar)'};out.contagem_minutos=n}
+    if('cor_destaque' in c){const v=String(c.cor_destaque||'');if(v&&!/^#[0-9a-fA-F]{6}$/.test(v))return{error:'Cor deve ser hexadecimal (#RRGGBB)'};out.cor_destaque=v}
+    if('depoimentos' in c){if(!Array.isArray(c.depoimentos)||c.depoimentos.length>5)return{error:'Até 5 depoimentos'};out.depoimentos=c.depoimentos.map(d=>({nome:String(d&&d.nome||'').trim().slice(0,80),texto:String(d&&d.texto||'').trim().slice(0,400)})).filter(d=>d.nome&&d.texto)}
+    if('faq' in c){if(!Array.isArray(c.faq)||c.faq.length>10)return{error:'Até 10 perguntas'};out.faq=c.faq.map(f=>({pergunta:String(f&&f.pergunta||'').trim().slice(0,160),resposta:String(f&&f.resposta||'').trim().slice(0,600)})).filter(f=>f.pergunta&&f.resposta)}
+    return{value:out}
+   }
 export function setupPainel(db,{json,body,entitlements}){
  addCol(db,'product_offers','image_url','TEXT');
  addCol(db,'products','checkout_title','TEXT');addCol(db,'products','checkout_message','TEXT');addCol(db,'products','checkout_button','TEXT');addCol(db,'products','thank_you','TEXT');
@@ -11,6 +22,7 @@ export function setupPainel(db,{json,body,entitlements}){
  addCol(db,'product_coupons','starts_at','TEXT');addCol(db,'product_coupons','ends_at','TEXT');addCol(db,'product_coupons','max_uses','INTEGER');addCol(db,'product_coupons','uses_count','INTEGER NOT NULL DEFAULT 0');
  db.exec('CREATE TABLE IF NOT EXISTS coupon_offers(coupon_id TEXT NOT NULL,offer_id TEXT NOT NULL,PRIMARY KEY(coupon_id,offer_id))');
  db.exec("CREATE TABLE IF NOT EXISTS funnel_steps(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),kind TEXT NOT NULL CHECK(kind IN('upsell','downsell')),target_product_id TEXT NOT NULL REFERENCES products(id),offer_id TEXT,discount_pct INTEGER NOT NULL DEFAULT 0,accept_text TEXT,decline_text TEXT,position INTEGER NOT NULL DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(product_id,position))");
+ db.exec("CREATE TABLE IF NOT EXISTS checkout_versions(id TEXT PRIMARY KEY,product_id TEXT NOT NULL REFERENCES products(id),name TEXT NOT NULL,config TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,is_default INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'draft',published_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
  const dono=(pid,u)=>db.prepare('SELECT * FROM products WHERE id=? AND owner_id=?').get(String(pid||''),u.id);
  return async function painel(req,res,path,me){
   if(!me)return json(res,401,{error:'Login necessário'});
@@ -55,6 +67,31 @@ export function setupPainel(db,{json,body,entitlements}){
     return json(res,201,{ok:true})}
    if(m==='DELETE'&&id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});db.prepare('DELETE FROM product_bumps WHERE product_id=? AND bump_product_id=?').run(p.id,id);return json(res,200,{ok:true})}
   }
+  // B9 — versões nomeadas do checkout: criar a partir da config atual, publicar (uma
+  // padrão por produto) e vincular por link (?ck=<id>). Publicar NUNCA apaga a versão
+  // anterior: config inválida é recusada e o ponteiro padrão só anda com versão válida.
+  const configAtual=p=>({checkout_title:p.checkout_title||null,checkout_message:p.checkout_message||null,checkout_button:p.checkout_button||null,components:JSON.parse(p.checkout_components||'{}')});
+  const validarConfig=cfg=>{
+   if(cfg===null||typeof cfg!=='object'||Array.isArray(cfg))return{error:'Configuração inválida'};
+   const out={};
+   for(const k of['checkout_title','checkout_message','checkout_button'])if(cfg[k]!=null){const v=String(cfg[k]).trim();const lim={checkout_title:120,checkout_message:600,checkout_button:60}[k];if(v.length>lim)return{error:k+': texto muito longo'};out[k]=v||null}
+   const r=validarComponentes(cfg.components||{});if(r.error)return r;out.components=r.value;
+   return{value:out};
+  };
+  if(rec==='checkouts'){
+   if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{versions:db.prepare('SELECT id,name,revision,is_default,status,published_at,created_at FROM checkout_versions WHERE product_id=? ORDER BY created_at DESC').all(p.id),atual:configAtual(p)})}
+   if(m==='POST'&&!id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const name=String(b.name||'').trim().slice(0,80);if(name.length<2)return json(res,400,{error:'Nome da versão obrigatório'});if(db.prepare('SELECT COUNT(*) n FROM checkout_versions WHERE product_id=?').get(p.id).n>=20)return json(res,400,{error:'Limite de 20 versões por produto'});
+    const r=validarConfig(b.config||configAtual(p));if(r.error)return json(res,400,{error:r.error});
+    const rev=db.prepare('SELECT COALESCE(MAX(revision),0)+1 n FROM checkout_versions WHERE product_id=?').get(p.id).n;
+    const vid=uid();db.prepare('INSERT INTO checkout_versions(id,product_id,name,config,revision) VALUES(?,?,?,?,?)').run(vid,p.id,name,JSON.stringify(r.value),rev);
+    return json(res,201,{id:vid,revision:rev,preview:'/?checkout='+p.slug+'&ck='+vid})}
+   if(m==='POST'&&id&&parts[4]==='publicar'){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const v=db.prepare('SELECT * FROM checkout_versions WHERE id=? AND product_id=?').get(id,p.id);if(!v)return json(res,404,{error:'Versão não encontrada'});
+    let cfg;try{cfg=JSON.parse(v.config)}catch{return json(res,400,{error:'Versão corrompida'})}
+    const r=validarConfig(cfg);if(r.error)return json(res,400,{error:'Versão inválida, a padrão atual foi preservada: '+r.error});
+    db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE checkout_versions SET is_default=0 WHERE product_id=?').run(p.id);db.prepare("UPDATE checkout_versions SET is_default=1,status='published',published_at=datetime('now') WHERE id=?").run(v.id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+    return json(res,200,{ok:true,link:'/?checkout='+p.slug+'&ck='+v.id})}
+   if(m==='DELETE'&&id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const v=db.prepare('SELECT * FROM checkout_versions WHERE id=? AND product_id=?').get(id,p.id);if(!v)return json(res,404,{error:'Versão não encontrada'});if(v.is_default)return json(res,409,{error:'A versão padrão não pode ser excluída: publique outra antes'});db.prepare('DELETE FROM checkout_versions WHERE id=?').run(v.id);return json(res,200,{ok:true})}
+  }
   if(rec==='grants'){
    if(!entitlements)return json(res,500,{error:'Módulo de concessões indisponível'});
    const cursoDono=cid=>db.prepare('SELECT * FROM courses WHERE id=? AND owner_id=?').get(String(cid||''),me.id);
@@ -85,17 +122,6 @@ export function setupPainel(db,{json,body,entitlements}){
    if(m==='DELETE'&&id){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});db.prepare('DELETE FROM funnel_steps WHERE product_id=? AND id=?').run(p.id,id);return json(res,200,{ok:true})}
   }
   if(rec==='config'){
-   const validarComponentes=c=>{
-    if(c===null||typeof c!=='object'||Array.isArray(c))return{error:'Componentes inválidos'};
-    const out={};
-    if('garantia_dias' in c){const n=Number(c.garantia_dias);if(!Number.isInteger(n)||n<0||n>365)return{error:'Garantia: 0 a 365 dias (0 = ocultar)'};out.garantia_dias=n}
-    if('selo_seguro' in c)out.selo_seguro=!!c.selo_seguro;
-    if('contagem_minutos' in c){const n=Number(c.contagem_minutos);if(!Number.isInteger(n)||n<0||n>1440)return{error:'Contagem regressiva: 0 a 1440 minutos (0 = ocultar)'};out.contagem_minutos=n}
-    if('cor_destaque' in c){const v=String(c.cor_destaque||'');if(v&&!/^#[0-9a-fA-F]{6}$/.test(v))return{error:'Cor deve ser hexadecimal (#RRGGBB)'};out.cor_destaque=v}
-    if('depoimentos' in c){if(!Array.isArray(c.depoimentos)||c.depoimentos.length>5)return{error:'Até 5 depoimentos'};out.depoimentos=c.depoimentos.map(d=>({nome:String(d&&d.nome||'').trim().slice(0,80),texto:String(d&&d.texto||'').trim().slice(0,400)})).filter(d=>d.nome&&d.texto)}
-    if('faq' in c){if(!Array.isArray(c.faq)||c.faq.length>10)return{error:'Até 10 perguntas'};out.faq=c.faq.map(f=>({pergunta:String(f&&f.pergunta||'').trim().slice(0,160),resposta:String(f&&f.resposta||'').trim().slice(0,600)})).filter(f=>f.pergunta&&f.resposta)}
-    return{value:out}
-   };
    const CAMPOS={checkout_title:120,checkout_message:600,checkout_button:60,thank_you:600,producer_display_name:120,upsell_accept_text:120,upsell_decline_text:120};
    if(m==='GET'){const p=dono(url.searchParams.get('product_id'),me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});return json(res,200,{config:{checkout_title:p.checkout_title,checkout_message:p.checkout_message,checkout_button:p.checkout_button,thank_you:p.thank_you,email_language:p.email_language,email_category:p.email_category,support_email:p.support_email,sales_page:p.sales_page,components:JSON.parse(p.checkout_components||'{}'),producer_display_name:p.producer_display_name,upsell_product_id:p.upsell_product_id,upsell_discount_pct:p.upsell_discount_pct,upsell_accept_text:p.upsell_accept_text,upsell_decline_text:p.upsell_decline_text}})}
    if(m==='POST'){const b=await body(req),p=dono(b.product_id,me);if(!p)return json(res,403,{error:'Produto não encontrado ou sem permissão'});const sets=[],vals=[],t=(v,max)=>String(v||'').trim().slice(0,max)||null;
