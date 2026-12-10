@@ -372,3 +372,5 @@ details.fold>summary::before{content:'+ ';color:var(--brand);font-weight:800}
 details.fold[open]>summary{border-bottom:1px solid var(--line)}
 details.fold>summary::-webkit-details-marker{display:none}
 details.fold>.fold-in{padding:20px 22px}
+
+details.fold{align-self:start}
