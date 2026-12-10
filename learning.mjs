@@ -53,6 +53,27 @@ export function setupLearning(db){
    }
    return respond(res,200,{courses,students:rows});
   }
+  if(path==='/api/learning/students/detail'&&req.method==='GET'){
+   const cid=String(url.searchParams.get('course_id')||''),uid=String(url.searchParams.get('user_id')||'');
+   const course=db.prepare('SELECT id,title,owner_id FROM courses WHERE id=?').get(cid);
+   if(!course)return respond(res,404,{error:'Curso não encontrado'});
+   if(course.owner_id!==user.id)return respond(res,403,{error:'Curso não pertence à sua conta'});
+   const student=db.prepare('SELECT id,name,email FROM users WHERE id=?').get(uid);
+   if(!student)return respond(res,404,{error:'Aluno não encontrado'});
+   const enrollment=db.prepare('SELECT expires_at FROM enrollments WHERE course_id=? AND user_id=?').get(cid,uid);
+   if(!enrollment)return respond(res,404,{error:'Matrícula não encontrada neste curso'});
+   const grantLabels={payment:'Compra',producer_invite:'Convite do produtor',producer_demo:'Demonstração',group:'Grupo de alunos'};
+   const grants=db.prepare('SELECT source,source_id,created_at FROM enrollment_grants WHERE course_id=? AND user_id=? ORDER BY created_at').all(cid,uid).map(g=>({source:g.source,label:grantLabels[g.source]||g.source,created_at:g.created_at}));
+   const orders=db.prepare('SELECT o.id,o.status,o.amount_cents,o.created_at,p.title FROM orders o JOIN product_courses pc ON pc.product_id=o.product_id JOIN products p ON p.id=o.product_id WHERE pc.course_id=? AND o.buyer_email=? ORDER BY o.created_at DESC').all(cid,student.email);
+   const lp=db.prepare('SELECT lp.updated_at,lp.position_seconds,lp.completed,l.title FROM lesson_progress lp JOIN lessons l ON l.id=lp.lesson_id JOIN course_modules m ON m.id=l.module_id WHERE m.course_id=? AND lp.user_id=?');
+   const prog=lp.all(cid,uid);
+   const last=prog.filter(r=>r.position_seconds>0||r.completed).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)))[0]||null;
+   const now=db.prepare("SELECT datetime('now') n").get().n;
+   const expired=enrollment.expires_at&&enrollment.expires_at<=now;
+   const blocked=!expired&&!grants.length?'Matrícula sem concessão ativa (acesso bloqueado)':expired?'Matrícula vencida em '+enrollment.expires_at.slice(0,10):null;
+   const support=db.prepare('SELECT category,status,message,created_at FROM feedback WHERE user_id=? ORDER BY created_at DESC LIMIT 20').all(uid);
+   return respond(res,200,{student:{name:student.name,email:student.email},course_title:course.title,enrollment:{expires_at:enrollment.expires_at,situation:expired?'vencida':'ativa',blocked},grants,orders,activity:{last_seen:last?last.updated_at:null,last_lesson:last?last.title:null,started:prog.filter(r=>!r.completed&&r.position_seconds>0).length,completed:prog.filter(r=>r.completed).length},support});
+  }
   if(path==='/api/learning/students'&&req.method==='DELETE'){
    const b=await jsonBody(req),cid=String(b.course_id||''),uid=String(b.user_id||'');
    if(!db.prepare('SELECT 1 FROM courses WHERE id=? AND owner_id=?').get(cid,user.id))return respond(res,403,{error:'Curso não pertence à sua conta'});
