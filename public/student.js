@@ -128,14 +128,13 @@ function renderCourse(){
  +'<div class="stage"><button class="teatro-btn" id="teatro-btn" title="Modo cinema (T)">⛶</button><div id="media"></div><span class="lesson-tag" id="stage-tag"></span><span class="lesson-name" id="stage-name"></span><div id="wm" hidden></div></div>'
  +'<div class="layout"><div class="panel"><h3 style="font-size:15px;margin-bottom:6px">Conteúdo do curso</h3><input id="lesson-search" class="dark" placeholder="Encontrar aula"><div id="outline"></div></div>'
  +'<div><div class="panel" id="material"></div>'
- +'<div class="panel evol" style="margin-top:18px"><h3 style="font-size:15px">Minha evolução</h3><p class="tiny2" id="evol-txt"></p><div class="btnrow"><button class="btn-play" style="margin:0;font-size:13px;padding:10px 16px" id="mark-complete"></button></div><div class="btnrow"><button class="btn-alt" id="prev-lesson">← Anterior</button><button class="btn-alt" id="next-lesson">Próxima →</button></div></div>'
+ +'<div class="panel evol" style="margin-top:18px"><h3 style="font-size:15px">Minha evolução</h3><p class="tiny2" id="evol-txt"></p><div class="btnrow"><button class="btn-alt" id="prev-lesson">← Anterior</button><button class="btn-alt" id="next-lesson">Próxima →</button></div></div>'
  +'<div class="panel" style="margin-top:18px" id="comentarios"></div></div></div>';
  $('#teatro-btn').onclick=()=>{const on=document.body.classList.toggle('teatro');$('#teatro-btn').textContent=on?'✕':'⛶';$('#teatro-btn').title=on?'Sair do modo cinema (T)':'Modo cinema (T)'};
  $('#back-library').onclick=()=>{leavingCurrentLesson();renderLibrary();window.scrollTo({top:0,behavior:'smooth'})};
  $('#lesson-search').oninput=drawOutline;
  $('#prev-lesson').onclick=()=>{if(selected>0){leavingCurrentLesson();selected--;drawLesson();comentarios()}};
  $('#next-lesson').onclick=()=>{if(selected<lessons.length-1){leavingCurrentLesson();selected++;drawLesson();comentarios()}};
- $('#mark-complete').onclick=markComplete;
  if(wmOn){$('#wm').textContent=userEmail;$('#wm').hidden=false}
  progress();
 }
@@ -167,7 +166,7 @@ function drawLesson(){
   $('#media').innerHTML='<div class="vempty">Este curso ainda não possui aulas.</div>';
   $('#stage-name').textContent='Sem aulas';$('#stage-tag').textContent='';
   $('#material').innerHTML='<h3 style="font-size:15px">Material da aula</h3><p class="tiny2">Nenhum material disponível.</p>';
-  $('#prev-lesson').disabled=true;$('#next-lesson').disabled=true;$('#mark-complete').disabled=true;
+  $('#prev-lesson').disabled=true;$('#next-lesson').disabled=true;
   progress();drawOutline();return
  }
  const l=lessons[selected];
@@ -175,21 +174,22 @@ function drawLesson(){
   $('#media').innerHTML='<div class="vempty"><span style="font-size:26px">🔒</span><p>Este módulo ainda não foi liberado. Ele fica disponível automaticamente na data indicada.</p></div>';
   $('#stage-name').textContent=l.title;$('#stage-tag').textContent=(l.moduleTitle||'')+' · BLOQUEADO';
   $('#material').innerHTML='<h3 style="font-size:15px">Material da aula</h3><p class="tiny2">Disponível quando o módulo for liberado.</p>';
-  $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;$('#mark-complete').disabled=true;
+  $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;
   drawOutline();progress();return
  }
  $('#stage-tag').textContent=(l.moduleTitle||'')+' · AULA '+(selected+1);
  $('#stage-name').textContent=l.title;
  const yt=(/(?:youtu\.be\/|v=)([\w-]{11})/.exec(l.youtube_url||'')||[])[1];
- $('#media').innerHTML=(l.youtube_url&&!l.has_video&&yt)?'<iframe src="https://www.youtube-nocookie.com/embed/'+esc(yt)+'" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>':l.has_video?'<video id="lesson-video" controls preload="metadata" playsinline></video>':'<div class="vempty"><span style="font-size:26px">▷</span><p>O produtor ainda não enviou um vídeo para esta aula.</p></div>';
+ $('#media').innerHTML=(l.youtube_url&&!l.has_video&&yt)?'<iframe id="yt-frame" src="https://www.youtube-nocookie.com/embed/'+esc(yt)+'?enablejsapi=1" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>':l.has_video?'<video id="lesson-video" controls preload="metadata" playsinline></video>':'<div class="vempty"><span style="font-size:26px">▷</span><p>O produtor ainda não enviou um vídeo para esta aula.</p></div>';
  let mat='<h3 style="font-size:15px">Material da aula</h3>';
  if(l.content_text)mat+='<p class="lesson-text">'+esc(l.content_text)+'</p>';
  if(l.attachment_name)mat+=l.has_attachment?'<a class="anexo" href="/api/lessons/'+esc(l.id)+'/anexo">⬇ '+esc(l.attachment_name)+'</a>':'<p class="tiny2">📎 '+esc(l.attachment_name)+' (arquivo indisponível)</p>';
  if(!l.content_text&&!l.attachment_name)mat+='<p class="tiny2">Nenhum material nesta aula.</p>';
  $('#material').innerHTML=mat;
+ const ytfr=$('#yt-frame');if(ytfr)ytfr.addEventListener('load',()=>{try{ytfr.contentWindow.postMessage(JSON.stringify({event:'listening',id:1}),'*')}catch{}});
  if(l.has_video||l.has_attachment)fetch('/api/lessons/'+l.id+'/midia').then(r=>r.ok?r.json():null).then(m=>{const v=$('#lesson-video');if(v&&m&&m.video)v.src=m.video;else if(v&&l.has_video)v.src='/api/lessons/'+l.id+'/video';const a=$('#material .anexo');if(a&&m&&m.anexo)a.href=m.anexo}).catch(()=>{const v=$('#lesson-video');if(v&&l.has_video)v.src='/api/lessons/'+l.id+'/video'});
  $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;
- $('#mark-complete').textContent=done(l.id)?'↶ Marcar como não concluída':'✓ Marcar como concluída';
+ if(!l.has_video&&!yt&&!done(l.id))saveProgress(l.id,0,true,true);
  const video=$('#lesson-video');
  if(video){
   const bar=document.createElement('div');bar.className='player-tools';
@@ -202,16 +202,20 @@ function drawLesson(){
   video.addEventListener('play',()=>telemetry(l.id,'play',video.currentTime));
   video.addEventListener('timeupdate',()=>{if(Date.now()-lastSaved>15000&&video.currentTime>0){lastSaved=Date.now();saveProgress(l.id,video.currentTime,done(l.id))}});
   video.addEventListener('pause',()=>{if(video.currentTime>0&&!video.ended){saveProgress(l.id,video.currentTime,done(l.id));telemetry(l.id,'pause',video.currentTime)}});
-  video.addEventListener('ended',async()=>{telemetry(l.id,'ended',video.duration||video.currentTime);await saveProgress(l.id,video.duration||video.currentTime,true,true);if(selected<lessons.length-1&&!lessons[selected+1].locked){selected++;drawLesson();comentarios()}else drawLesson()});
+  video.addEventListener('ended',async()=>{telemetry(l.id,'ended',video.duration||video.currentTime);concluiu(l,video.duration||video.currentTime)});
  }
  drawOutline();progress()
 }
-async function markComplete(){
- if(!lessons.length)return;
- const l=lessons[selected],video=$('#lesson-video'),time=video?.currentTime||progressById.get(l.id)?.position_seconds||0;
- const completed=!done(l.id);
- await saveProgress(l.id,time,completed,true);$('#mark-complete').textContent=completed?'↶ Marcar como não concluída':'✓ Marcar como concluída';
+// Conclusão é sempre automática: ao terminar de assistir a aula inteira (vídeo próprio ou YouTube).
+async function concluiu(l,pos){
+ await saveProgress(l.id,pos,true,true);
+ if(selected<lessons.length-1&&!lessons[selected+1].locked){selected++;drawLesson();comentarios()}else drawLesson()
 }
+window.addEventListener('message',e=>{
+ if(e.origin!=='https://www.youtube-nocookie.com'&&e.origin!=='https://www.youtube.com')return;
+ let d;try{d=JSON.parse(e.data)}catch{return}
+ if(d.event==='infoDelivery'&&d.info&&d.info.playerState===0){const l=lessons[selected];if(l&&!l.locked&&!done(l.id)){telemetry(l.id,'ended',0);concluiu(l,0)}}
+});
 async function comentarios(){
  const l=lessons[selected];const box=$('#comentarios');
  if(!l){box.innerHTML='';return}
