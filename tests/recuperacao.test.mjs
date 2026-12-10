@@ -46,3 +46,49 @@ test('toggle do agente exige dono e lista exige login',async()=>{
  const res2={};await h.handler(req('POST',{product_id:'p1',active:true}),res2,'/api/painel/recuperacao/agente',{id:'outro'});
  assert.equal(res2.status,403);
 });
+
+test('B12: dedupe por efeito/destinatário — varreduras repetidas não reenviam',async()=>{
+ const {db,h}=base();
+ db.prepare("UPDATE products SET recovery_agent=1 WHERE id='p1'").run();
+ await h.handler(req('POST',{product_id:'p1',buyer_email:'ana@ex.com'}),{},'/api/checkout-session',null);
+ db.prepare("UPDATE checkout_sessions SET updated_at=datetime('now','-31 minutes')").run();
+ let res={};await h.handler(req('GET'),res,'/api/painel/recuperacao',me);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM email_logs').get().n,1);
+ // segunda e terceira varredura: nenhum e-mail novo
+ res={};await h.handler(req('GET'),res,'/api/painel/recuperacao',me);
+ res={};await h.handler(req('GET'),res,'/api/painel/recuperacao',me);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM email_logs').get().n,1,'dedupe suprime reenvio');
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM recovery_jobs WHERE state='enviado'").get().n,1);
+});
+
+test('B12: aprovação cancela trabalho pendente de recuperação',async()=>{
+ const {db,h}=base();
+ db.prepare("UPDATE products SET recovery_agent=1 WHERE id='p1'").run();
+ await h.handler(req('POST',{product_id:'p1',buyer_email:'bia@ex.com'}),{},'/api/checkout-session',null);
+ db.prepare("UPDATE checkout_sessions SET updated_at=datetime('now','-31 minutes')").run();
+ // compra aprovada antes de qualquer varredura
+ h.marcarConvertida('p1','bia@ex.com');
+ const res={};await h.handler(req('GET'),res,'/api/painel/recuperacao',me);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM email_logs').get().n,0,'nenhum contato após aprovação');
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM recovery_jobs WHERE state='pendente'").get().n,0,'nada pendente');
+ // job pendente com vencimento futuro também é cancelado
+ db.prepare("UPDATE checkout_sessions SET status='iniciado',updated_at=datetime('now','-31 minutes')").run();
+ db.prepare("INSERT INTO recovery_jobs(id,session_id,kind,dedupe_key,due_at) SELECT 'j1',id,'agente_carrinho','k1',datetime('now','+30 minutes') FROM checkout_sessions").run();
+ h.marcarConvertida('p1','bia@ex.com');
+ assert.equal(db.prepare("SELECT state FROM recovery_jobs WHERE id='j1'").get().state,'cancelado');
+ db.prepare("UPDATE recovery_jobs SET due_at=datetime('now','-1 minute') WHERE id='j1'").run();
+ await h.handler(req('GET'),{},'/api/painel/recuperacao',me);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM email_logs').get().n,0,'job cancelado não envia mesmo vencido');
+});
+
+test('B12: sem autorização de contato o job é suprimido',async()=>{
+ const {db,h}=base();
+ db.prepare("UPDATE products SET recovery_agent=1 WHERE id='p1'").run();
+ await h.handler(req('POST',{product_id:'p1',buyer_email:'cris@ex.com',contact_optin:false}),{},'/api/checkout-session',null);
+ db.prepare("UPDATE checkout_sessions SET updated_at=datetime('now','-31 minutes')").run();
+ const res={};await h.handler(req('GET'),res,'/api/painel/recuperacao',me);
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM email_logs').get().n,0,'sem opt-in não envia');
+ assert.equal(db.prepare("SELECT state FROM recovery_jobs").get().state,'suprimido');
+ assert.equal(res.data.sessoes[0].contact_optin,0,'painel mostra a autorização');
+ assert.ok(Array.isArray(res.data.jobs));
+});
