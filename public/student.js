@@ -113,6 +113,8 @@ async function termosGate(id){
  wmOn=!!(info.watermark&&userEmail);
  return true
 }
+const temConteudo=l=>!!(l.has_video||l.youtube_url||l.content_text||l.attachment_name);
+const proximaDisponivel=de=>{for(let i=de+1;i<lessons.length;i++){if(!lessons[i].locked&&temConteudo(lessons[i]))return i}return -1};
 async function openCourse(id){
  aplicaMarca(id);
  modsAbertos.clear();modsFechados.clear();
@@ -124,7 +126,8 @@ async function openCourse(id){
   lessons=course.modules.flatMap(m=>m.lessons.map(l=>({...l,moduleTitle:m.title,locked:!!m.locked,unlocks_at:m.unlocks_at||null})));
   const r=await api('/learning/progress?course_id='+encodeURIComponent(id));
   progressById=new Map(r.progress.map(p=>[p.lesson_id,{position_seconds:p.position_seconds,completed:!!p.completed}]));
-  selected=lessons.findIndex(x=>!done(x.id));if(selected<0)selected=0;
+  const prim=lessons.findIndex(x=>!done(x.id)&&temConteudo(x));
+  selected=prim>=0?prim:lessons.findIndex(x=>!done(x.id));if(selected<0)selected=0;
   renderCourse();drawLesson();comentarios();mostraBoasVindas(id);window.scrollTo({top:0,behavior:'smooth'});
  }catch(e){flash(e.message,true)}
 }
@@ -194,8 +197,8 @@ function cancelNextup(){
 }
 function showNextup(){
  drawOutline();progress();
- const nextIdx=selected+1;
- if(nextIdx>=lessons.length||lessons[nextIdx].locked)return;
+ const nextIdx=proximaDisponivel(selected);
+ if(nextIdx<0)return;
  const l=lessons[nextIdx],stage=$('.stage');if(!stage)return;
  cancelNextup();
  const ov=document.createElement('div');ov.className='nextup';ov.id='nextup';
@@ -231,6 +234,18 @@ function drawLesson(){
   drawOutline();progress();return
  }
  setLessonMeta((l.moduleTitle||'')+' · AULA '+(selected+1),l.title);
+ // Aula sem nenhum conteúdo: explicar a situação e guiar a navegação, sem player preto.
+ const ytId=(/(?:youtu\.be\/|v=)([\w-]{11})/.exec(l.youtube_url||'')||[])[1];
+ const temMat=!!(l.content_text||l.attachment_name);
+ if(!l.has_video&&!ytId&&!temMat){
+  const prox=proximaDisponivel(selected);
+  $('#media').innerHTML='<div class="vempty"><span style="font-size:26px">◌</span><p><strong>Esta aula ainda não tem conteúdo.</strong></p><p class="tiny2" style="max-width:420px;margin:0 auto">O produtor ainda não publicou vídeo, texto ou material aqui. Você não perde progresso por causa disso.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn-alt" id="v-conteudo">Ver conteúdo do curso</button>'+(prox>=0?'<button type="button" class="btn-play" id="v-prox" style="margin:0">Ir para a próxima aula disponível →</button>':'')+'</div></div>';
+  const vc=$('#v-conteudo');if(vc)vc.onclick=()=>{const p=document.querySelector('.playlist');if(p)p.scrollIntoView({behavior:'smooth',block:'start'})};
+  const vp=$('#v-prox');if(vp)vp.onclick=()=>{leavingCurrentLesson();selected=prox;drawLesson();comentarios()};
+  $('#material').innerHTML='<h3>Material da aula</h3><p class="tiny2">Nenhum material nesta aula.</p>';
+  $('#prev-lesson').disabled=selected===0;$('#next-lesson').disabled=selected>=lessons.length-1;
+  drawOutline();progress();return
+ }
  const yt=(/(?:youtu\.be\/|v=)([\w-]{11})/.exec(l.youtube_url||'')||[])[1];
  $('#media').innerHTML=(l.youtube_url&&!l.has_video&&yt)?'<iframe id="yt-frame" src="https://www.youtube-nocookie.com/embed/'+esc(yt)+'?enablejsapi=1" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>':l.has_video?'<video id="lesson-video" controls preload="metadata" playsinline></video>':'<div class="vempty"><span style="font-size:26px">▷</span><p>O produtor ainda não enviou um vídeo para esta aula.</p></div>';
  let mat='<h3>Material da aula</h3>';
